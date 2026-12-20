@@ -1,548 +1,387 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-<title>RUGX｜歡迎來到幣圈</title>
-<script src="https://unpkg.com/lightweight-charts@5.2.1/dist/lightweight-charts.standalone.production.js"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+<title>Paper Exchange</title>
 <style>
-  :root{
-    --bg:#0b0e11; --panel:#12161c; --panel2:#181d25;
-    --line:#232a35; --txt:#eaecef; --muted:#848e9c;
-    --green:#0ecb81; --red:#f6465d; --yellow:#f0b90b;
-  }
-  *{box-sizing:border-box}
-  body{
-    margin:0;background:var(--bg);color:var(--txt);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-    padding-bottom:78px;
-  }
-  header{
-    position:sticky;top:0;z-index:10;
-    display:flex;align-items:center;justify-content:space-between;
-    padding:14px 16px;background:rgba(11,14,17,.92);
-    backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
-  }
-  .brand{display:flex;align-items:center;gap:10px;font-weight:800}
-  .brand .mark{
-    width:30px;height:30px;border-radius:8px;background:var(--yellow);
-    color:#111;display:grid;place-items:center;font-weight:900;
-  }
-  .brand small{display:block;color:var(--muted);font-size:10px;font-weight:500}
-  .auth-area{display:flex;align-items:center;gap:8px}
-  .cash{font-size:12px;color:var(--muted)}
-  .wrap{padding:14px}
-  .hero{
-    border-radius:16px;padding:22px 18px;margin-bottom:14px;
-    background:
-      radial-gradient(1200px 200px at 20% 0%, rgba(240,185,11,.12), transparent),
-      linear-gradient(180deg,#151a22,#10141a);
-    border:1px solid var(--line);
-  }
-  .hero h1{margin:0 0 6px;font-size:26px}
-  .hero p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
-  .hero .actions{display:flex;gap:10px;margin-top:16px}
-  button{
-    border:0;border-radius:10px;padding:12px 14px;font-weight:700;
-    color:#fff;cursor:pointer;
-  }
-  .primary{background:var(--yellow);color:#111}
-  .ghost{background:var(--panel2);border:1px solid var(--line)}
-  .small-btn{padding:8px 10px;font-size:12px}
-  .card{
-    background:var(--panel);border:1px solid var(--line);
-    border-radius:14px;padding:14px;margin-bottom:12px;
-  }
-  .section-title{
-    display:flex;justify-content:space-between;align-items:center;
-    margin-bottom:8px;font-size:14px;font-weight:700;
-  }
-  .muted{color:var(--muted);font-size:12px}
-  .coin-row{
-    display:flex;justify-content:space-between;align-items:center;
-    padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer;
-  }
-  .coin-row:last-child{border-bottom:0}
-  .coin-left{display:flex;align-items:center;gap:10px}
-  .avatar{
-    width:32px;height:32px;border-radius:50%;
-    background:var(--panel2);display:grid;place-items:center;
-    font-size:11px;font-weight:800;color:var(--yellow);
-  }
-  .up{color:var(--green)} .down{color:var(--red)}
-  #chart{width:100%;height:300px;border-radius:10px;overflow:hidden}
-  .price-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
-  .price{font-size:28px;font-weight:800}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-  .stat{background:var(--panel2);border-radius:10px;padding:10px}
-  .stat div:first-child{color:var(--muted);font-size:11px;margin-bottom:4px}
-  .trade{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-  .buy{background:var(--green)} .sell{background:var(--red)}
-  input,select{
-    width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);
-    background:var(--panel2);color:#fff;margin-top:8px;
-  }
-  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .tabbar{
-    position:fixed;bottom:0;left:0;right:0;
-    background:#0f1318;border-top:1px solid var(--line);
-    display:grid;grid-template-columns:repeat(5,1fr);padding:8px 4px;
-  }
-  .tab{text-align:center;font-size:11px;color:var(--muted)}
-  .tab.active{color:var(--txt)}
-  .modal-mask{
-    position:fixed;inset:0;background:rgba(0,0,0,.65);
-    display:none;align-items:center;justify-content:center;z-index:50;padding:20px;
-  }
-  .modal{
-    width:100%;max-width:380px;background:var(--panel);
-    border:1px solid var(--line);border-radius:16px;padding:18px;
-  }
-  .modal h3{margin:0 0 12px}
-  .modal .row{display:flex;gap:8px;margin-top:14px}
-  .modal .row button{flex:1}
-  .err{color:var(--red);font-size:12px;margin-top:8px;min-height:16px}
-  .pos{border-bottom:1px solid var(--line);padding:10px 0;font-size:13px}
+  :root { --bg:#0b0e11; --card:#12161c; --line:#1c222b; --up:#0ecb81; --down:#f6465d; --muted:#9ca3af; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:#fff; font-family:system-ui,sans-serif; padding-bottom:70px; }
+  .page { display:none; padding:12px; }
+  .page.active { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:10px 0; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .muted { color:var(--muted); font-size:12px; }
+  .up { color:var(--up); } .down { color:var(--down); }
+  button { border:0; border-radius:10px; padding:10px 12px; background:#1c222b; color:#fff; }
+  button.long { background:var(--up); color:#04130a; }
+  button.short { background:var(--down); }
+  input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:#0b0e11; color:#fff; margin:6px 0; }
+  .home-top { display:flex; gap:10px; align-items:center; }
+  .search { flex:1; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; color:var(--muted); }
+  .asset-total { font-size:30px; font-weight:900; }
+  .coin-row { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--line); }
+  .coin-row:last-child { border:0; }
+  .trade-layout { display:grid; grid-template-columns:1.1fr .9fr; gap:10px; }
+  .seg { display:flex; background:#0b0e11; border-radius:10px; padding:4px; }
+  .seg div { flex:1; text-align:center; padding:8px; border-radius:8px; color:var(--muted); }
+  .seg div.active { background:#16351f; color:var(--up); }
+  .book { font-size:12px; }
+  .book-row { display:flex; justify-content:space-between; padding:2px; }
+  .ask { color:var(--down); } .bid { color:var(--up); }
+  .chart { height:260px; background:#0b0e11; border:1px solid var(--line); border-radius:14px; display:flex; align-items:center; justify-content:center; color:var(--muted); }
+  .actions { display:flex; gap:10px; margin-top:10px; }
+  .actions button { flex:1; padding:14px; font-weight:800; }
+  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:#12161c; border-top:1px solid var(--line); }
+  nav div { flex:1; text-align:center; padding:10px 4px; font-size:12px; color:var(--muted); }
+  nav div.active { color:#fff; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; padding:20px; }
+  .modal-box { width:100%; max-width:360px; background:var(--card); border-radius:16px; padding:16px; position:relative; }
+  .redeem-mini { position:absolute; right:10px; bottom:8px; background:transparent; color:#6b7280; font-size:11px; padding:4px; }
+  .reel { height:90px; display:flex; align-items:center; justify-content:center; font-size:42px; background:#0b0e11; border-radius:12px; margin:10px; }
+  .bac-table { background:#0f3d2e; border-radius:16px; padding:16px; text-align:center; }
+  @media (max-width:720px) { .trade-layout { grid-template-columns:1fr; } .book { display:none; } }
 </style>
 </head>
 <body>
 
-<header>
-  <div class="brand">
-    <div class="mark">R</div>
-    <div>RUGX<small>模擬幣圈</small></div>
+<section id="page-home" class="page active">
+  <div class="home-top">
+    <div class="search" onclick="showTab('market')">🔍 搜尋幣種</div>
+    <div>🔔</div>
   </div>
-  <div class="auth-area">
-    <span class="cash" id="cash">未登入</span>
-    <button class="ghost small-btn" id="loginBtn" onclick="openAuth('login')">登入</button>
-    <button class="primary small-btn" id="registerBtn" onclick="openAuth('register')">註冊</button>
-    <button class="ghost small-btn" id="logoutBtn" style="display:none" onclick="logout()">登出</button>
-  </div>
-</header>
-
-<div class="wrap">
-  <div class="hero">
-    <h1>歡迎來到幣圈</h1>
-    <p>即時模擬行情、K 棒、訂單與虛擬資金。沒有真實充值、提現或兌換。</p>
-    <div class="actions">
-      <button class="primary" onclick="document.getElementById('market').scrollIntoView()">進入 Market</button>
-      <button class="ghost" onclick="selectCoin(coins[0]?.id)">看交易</button>
-    </div>
-  </div>
-
-  <div class="card" id="market">
-    <div class="section-title">
-      <span>Market</span>
-      <button class="primary small-btn" onclick="createCoinPrompt()">+ 創幣</button>
-    </div>
-    <div id="coinList"></div>
-  </div>
-
   <div class="card">
-    <div class="price-head">
-      <div class="price" id="curPrice">—</div>
-      <div class="muted" id="curChange"></div>
-    </div>
-    <div id="chart"></div>
-
-    <div class="grid2">
-      <div class="stat"><div>24h Volume</div><div id="vol">—</div></div>
-      <div class="stat"><div>Market Cap</div><div id="mcap">—</div></div>
-    </div>
-
-    <div class="row2">
-      <input id="usd" placeholder="USDT" value="100" />
-      <select id="leverage">
-        <option value="1">1x</option>
-        <option value="5">5x</option>
-        <option value="10">10x</option>
-        <option value="25">25x</option>
-        <option value="50">50x</option>
-        <option value="100">100x</option>
-      </select>
-    </div>
-
-    <div class="trade">
-      <button class="buy" onclick="openFut('long')">做多</button>
-      <button class="sell" onclick="openFut('short')">做空</button>
-    </div>
-
-    <div class="trade">
-      <button class="buy" onclick="trade('buy')">現貨買</button>
-      <button class="sell" onclick="trade('sell')">現貨賣</button>
-    </div>
+    <div class="muted">總資產 (USDT)</div>
+    <div class="asset-total" id="homeEquity">0.00</div>
+    <div class="row"><span class="muted">今日盈虧</span><span class="up" id="homePnl">+0.00</span></div>
+    <div class="muted" style="margin-top:8px">模擬交易環境，無真實充值、提現或兌現。</div>
   </div>
-
   <div class="card">
-    <div class="section-title">
-      <span>Positions</span>
-      <button class="ghost small-btn" onclick="claimOnline()">領在線獎勵</button>
-    </div>
-    <div id="posList" class="muted">登入後顯示倉位</div>
+    <div class="row"><strong>漲幅榜</strong><span class="muted">24h</span></div>
+    <div id="homeGainers"></div>
   </div>
-</div>
+</section>
 
-<div class="tabbar">
-  <div class="tab active">Home</div>
-  <div class="tab">Market</div>
-  <div class="tab">Portfolio</div>
-  <div class="tab">Arcade</div>
-  <div class="tab">More</div>
-</div>
+<section id="page-market" class="page">
+  <div class="card">
+    <div class="row"><strong>Market</strong><span class="muted">Hot</span></div>
+    <input id="searchCoin" placeholder="搜尋" oninput="renderMarket()" />
+    <div id="marketList"></div>
+  </div>
+</section>
 
-<div class="modal-mask" id="authMask">
-  <div class="modal">
-    <h3 id="authTitle">登入</h3>
+<section id="page-trade" class="page">
+  <div class="row" style="padding:4px">
+    <div>
+      <div style="font-size:22px;font-weight:900" id="pair">BTCUSDT</div>
+      <div class="up" id="pairChange">+0.00%</div>
+    </div>
+    <div style="font-size:22px;font-weight:800" id="lastPrice">0</div>
+  </div>
+  <div class="trade-layout">
+    <div class="card">
+      <div class="seg">
+        <div class="active" id="segOpen" onclick="setMode('open')">開倉</div>
+        <div id="segClose" onclick="setMode('close')">平倉</div>
+      </div>
+      <div class="muted">市價委託</div>
+      <input id="margin" placeholder="成本 / 保證金" oninput="calcLiq()" />
+      <input type="range" min="0" max="100" value="0" oninput="slideMargin()" />
+      <div class="row muted"><span>預估強平價</span><span id="liq">--</span></div>
+      <div class="row"><span class="muted">可用</span><span id="avail">0 USDT</span></div>
+    </div>
+    <div class="card book">
+      <div class="row muted"><span>價格</span><span>數量</span></div>
+      <div id="asks"></div>
+      <div id="bookLast" style="font-size:20px;font-weight:900;color:var(--up);padding:6px 0"></div>
+      <div id="bids"></div>
+    </div>
+  </div>
+  <div class="chart">K 線區</div>
+  <div class="actions">
+    <button class="short" onclick="submitTrade('short')">做空</button>
+    <button class="long" onclick="submitTrade('long')">做多</button>
+  </div>
+  <div class="card">
+    <div class="row"><strong>Positions</strong></div>
+    <div id="positions"></div>
+  </div>
+</section>
+
+<section id="page-slots" class="page">
+  <div class="card">
+    <div class="row"><strong>老虎機</strong><span class="muted">2 連 2x｜3 連 3x｜4 連 5x｜5 連 50x</span></div>
+    <div class="reel" id="reel">7 7 7 7 7</div>
+    <input id="slotBet" placeholder="下注 USDT" />
+    <button class="long" onclick="playSlot()">開始轉動</button>
+    <div class="muted" id="slotMsg"></div>
+  </div>
+</section>
+
+<section id="page-bac" class="page">
+  <div class="card">
+    <div class="row"><strong>百家樂</strong><span class="muted">莊 / 閒 2x｜和 9x｜幸運 6 另計</span></div>
+    <div class="bac-table">
+      <div>閒：<span id="pCards">--</span> (<span id="pVal">0</span>)</div>
+      <div style="margin:14px 0">VS</div>
+      <div>莊：<span id="bCards">--</span> (<span id="bVal">0</span>)</div>
+    </div>
+    <input id="bacBet" placeholder="下注 USDT" />
+    <div class="row">
+      <button onclick="playBac('player')">閒</button>
+      <button onclick="playBac('tie')">和</button>
+      <button class="short" onclick="playBac('banker')">莊</button>
+    </div>
+    <div class="muted" id="bacMsg"></div>
+  </div>
+</section>
+
+<nav>
+  <div data-tab="home" class="active" onclick="showTab('home')">Home</div>
+  <div data-tab="market" onclick="showTab('market')">Market</div>
+  <div data-tab="trade" onclick="showTab('trade')">Trade</div>
+  <div data-tab="slots" onclick="showTab('slots')">老虎機</div>
+  <div data-tab="bac" onclick="showTab('bac')">百家樂</div>
+</nav>
+
+<div class="modal" id="authModal">
+  <div class="modal-box">
+    <div class="row"><strong>登入 / 註冊</strong><span class="muted" onclick="closeAuth()">✕</span></div>
     <input id="authUser" placeholder="使用者名稱" />
     <input id="authPass" type="password" placeholder="密碼" />
-    <div class="err" id="authErr"></div>
-    <div class="row">
-      <button class="ghost" onclick="closeAuth()">取消</button>
-      <button class="primary" id="authSubmit" onclick="submitAuth()">送出</button>
-    </div>
+    <button style="width:100%" onclick="doAuth()">送出</button>
+    <button class="redeem-mini" onclick="openRedeem()">兌換碼</button>
+  </div>
+</div>
+
+<div class="modal" id="redeemModal">
+  <div class="modal-box">
+    <div class="row"><strong>兌換碼</strong><span class="muted" onclick="closeRedeem()">✕</span></div>
+    <input id="giftCode" placeholder="輸入兌換碼" />
+    <button style="width:100%" onclick="submitRedeem()">送出</button>
   </div>
 </div>
 
 <script>
-let coins = [];
-let selectedId = null;
-let chart, candleSeries, volumeSeries;
-let authMode = 'login';
+let token = localStorage.getItem('token') || '';
 let me = null;
+let coins = [];
+let selectedCoin = 'btc';
+let tradeMode = 'open';
 
-function fmt(n){
-  return Number(n).toLocaleString(undefined,{maximumFractionDigits:4});
-}
-
-function openAuth(mode){
-  authMode = mode;
-  document.getElementById('authTitle').textContent = mode === 'login' ? '登入' : '建立模擬帳號';
-  document.getElementById('authSubmit').textContent = mode === 'login' ? '登入' : '註冊';
-  document.getElementById('authErr').textContent = '';
-  document.getElementById('authMask').style.display = 'flex';
-}
-
-function closeAuth(){
-  document.getElementById('authMask').style.display = 'none';
-}
-
-async function submitAuth(){
-  const username = document.getElementById('authUser').value.trim();
-  const password = document.getElementById('authPass').value;
-  const errEl = document.getElementById('authErr');
-
-  if(!username || !password){
-    errEl.textContent = '帳號密碼不能空白';
-    return;
-  }
-
-  const url = authMode === 'login' ? '/api/login' : '/api/register';
-  const r = await fetch(url,{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({username,password})
-  });
-
-  const data = await r.json();
-  if(!r.ok){
-    errEl.textContent = data.error || '失敗';
-    return;
-  }
-
-  closeAuth();
-  await loadMe();
-}
-
-async function logout(){
-  await fetch('/api/logout',{method:'POST'});
-  me = null;
-  document.getElementById('cash').textContent = '未登入';
-  document.getElementById('loginBtn').style.display = '';
-  document.getElementById('registerBtn').style.display = '';
-  document.getElementById('logoutBtn').style.display = 'none';
-}
-
-async function loadMe(){
-  const r = await fetch('/api/me');
-
-  if(!r.ok){
-    me = null;
-    document.getElementById('cash').textContent = '未登入';
-    document.getElementById('loginBtn').style.display = '';
-    document.getElementById('registerBtn').style.display = '';
-    document.getElementById('logoutBtn').style.display = 'none';
-    return;
-  }
-
-  me = await r.json();
-  document.getElementById('cash').textContent = fmt(me.cash) + ' USDT';
-  document.getElementById('loginBtn').style.display = 'none';
-  document.getElementById('registerBtn').style.display = 'none';
-  document.getElementById('logoutBtn').style.display = '';
-}
-
-async function loadCoins(){
-  const r = await fetch('/api/coins');
-  coins = await r.json();
-
-  const box = document.getElementById('coinList');
-  box.innerHTML = '';
-
-  for(const c of coins){
-    const d = document.createElement('div');
-    d.className = 'coin-row';
-    const up = c.change24h >= 0;
-
-    d.innerHTML = `
-      <div class="coin-left">
-        <div class="avatar">${c.symbol.slice(0,2)}</div>
-        <div>
-          <div>${c.symbol}</div>
-          <div class="muted">${c.name}</div>
-        </div>
-      </div>
-      <div style="text-align:right">
-        <div>${fmt(c.price)}</div>
-        <div class="${up ? 'up' : 'down'}">${up ? '+' : ''}${fmt(c.change24h)}%</div>
-      </div>`;
-
-    d.onclick = () => selectCoin(c.id);
-    box.appendChild(d);
-  }
-
-  if(!selectedId && coins[0]) selectCoin(coins[0].id);
-}
-
-function initChart(){
-  const el = document.getElementById('chart');
-
-  chart = LightweightCharts.createChart(el,{
-    layout:{ background:{color:'#0b0e11'}, textColor:'#848e9c' },
-    grid:{
-      vertLines:{color:'rgba(35,42,53,.35)'},
-      horzLines:{color:'rgba(35,42,53,.35)'}
-    },
-    rightPriceScale:{borderColor:'#232a35'},
-    timeScale:{borderColor:'#232a35'},
-    crosshair:{
-      vertLine:{color:'#5b6675',labelBackgroundColor:'#2b323d'},
-      horzLine:{color:'#5b6675',labelBackgroundColor:'#2b323d'}
+async function api(url, opts={}) {
+  const res = await fetch(url, {
+    ...opts,
+    headers: {
+      'Content-Type':'application/json',
+      ...(token ? { Authorization:'Bearer '+token } : {}),
+      ...(opts.headers || {})
     }
   });
-
-  candleSeries = chart.addSeries(LightweightCharts.CandlestickSeries,{
-    upColor:'#0ecb81',
-    downColor:'#f6465d',
-    borderVisible:false,
-    wickUpColor:'#0ecb81',
-    wickDownColor:'#f6465d'
-  });
-
-  volumeSeries = chart.addSeries(LightweightCharts.HistogramSeries,{
-    priceFormat:{type:'volume'},
-    priceScaleId:''
-  });
-
-  volumeSeries.priceScale().applyOptions({
-    scaleMargins:{top:.72,bottom:0}
-  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || '錯誤');
+  return data;
 }
 
-async function selectCoin(id){
-  selectedId = id;
-
-  const r = await fetch('/api/coins/' + id);
-  const c = await r.json();
-
-  if(!chart) initChart();
-
-  candleSeries.setData(c.klines.map(k => ({
-    time:k.time,
-    open:k.open,
-    high:k.high,
-    low:k.low,
-    close:k.close
-  })));
-
-  volumeSeries.setData(c.klines.map(k => ({
-    time:k.time,
-    value:k.volume,
-    color:k.close >= k.open ? 'rgba(14,203,129,.45)' : 'rgba(246,70,93,.45)'
-  })));
-
-  chart.timeScale().fitContent();
-  updateHeader(c);
+function showTab(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav div').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelector(`nav div[data-tab="${name}"]`).classList.add('active');
+  if (name === 'home') loadHome();
+  if (name === 'market') loadCoins().then(renderMarket);
+  if (name === 'trade') loadTrade();
 }
 
-function updateHeader(c){
-  document.getElementById('curPrice').textContent = fmt(c.price);
-  document.getElementById('vol').textContent = fmt(c.volume24h);
-  document.getElementById('mcap').textContent = fmt(c.marketCap);
-
-  const up = c.change24h >= 0;
-  const el = document.getElementById('curChange');
-  el.textContent = `${up ? '+' : ''}${fmt(c.change24h)}%`;
-  el.className = up ? 'up' : 'down';
+async function loadCoins() {
+  coins = await api('/api/coins');
+  return coins;
 }
 
-async function poll(){
-  if(!selectedId) return;
-
-  const r = await fetch('/api/coins/' + selectedId);
-  const c = await r.json();
-  updateHeader(c);
-
-  const last = c.klines[c.klines.length - 1];
-
-  if(last){
-    candleSeries.update({
-      time:last.time,
-      open:last.open,
-      high:last.high,
-      low:last.low,
-      close:last.close
-    });
-
-    volumeSeries.update({
-      time:last.time,
-      value:last.volume,
-      color:last.close >= last.open ? 'rgba(14,203,129,.45)' : 'rgba(246,70,93,.45)'
-    });
-  }
+async function loadMe() {
+  if (!token) return;
+  try { me = await api('/api/me'); } catch { token=''; localStorage.removeItem('token'); }
 }
 
-async function trade(side){
-  if(!me){
-    openAuth('login');
-    return;
-  }
-
-  const usd = Number(document.getElementById('usd').value);
-
-  const r = await fetch('/api/trade',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({coinId:selectedId,side,usd})
-  });
-
-  const data = await r.json();
-  if(!r.ok) alert(data.error);
-  else {
-    poll();
-    loadMe();
-    loadPositions();
-  }
-}
-
-async function openFut(side){
-  if(!me){
-    openAuth('login');
-    return;
-  }
-
-  const margin = Number(document.getElementById('usd').value);
-  const leverage = Number(document.getElementById('leverage').value);
-
-  const r = await fetch('/api/futures/open',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({coinId:selectedId,side,margin,leverage})
-  });
-
-  const data = await r.json();
-  if(!r.ok) alert(data.error);
-  else {
-    poll();
-    loadMe();
-    loadPositions();
-  }
-}
-
-async function closePos(id){
-  const r = await fetch('/api/futures/close',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({posId:id})
-  });
-
-  const data = await r.json();
-  if(!r.ok) alert(data.error);
-  else loadPositions();
-}
-
-async function loadPositions(){
-  if(!me) return;
-
-  const r = await fetch('/api/positions');
-  const list = await r.json();
-  const box = document.getElementById('posList');
-
-  if(!list.length){
-    box.textContent = '目前沒有倉位';
-    return;
-  }
-
-  box.innerHTML = list.map(p => `
-    <div class="pos">
-      <div>${p.side === 'long' ? '做多' : '做空'} ${p.coinId} ${p.leverage}x</div>
-      <div class="muted">
-        入場 ${fmt(p.entryPrice)}｜現價 ${fmt(p.price)}｜PNL
-        <span class="${p.pnl >= 0 ? 'up' : 'down'}">${fmt(p.pnl)}</span>
+async function loadHome() {
+  await loadCoins();
+  await loadMe();
+  document.getElementById('homeEquity').textContent = me ? Number(me.cash).toLocaleString() : '0.00';
+  const sorted = [...coins].sort((a,b) => b.change24h - a.change24h).slice(0,6);
+  document.getElementById('homeGainers').innerHTML = sorted.map(c => `
+    <div class="coin-row" onclick="openTrade('${c.id}')">
+      <div><strong>${c.symbol}</strong><div class="muted">${c.name}</div></div>
+      <div style="text-align:right">
+        <div>${c.price.toFixed(4)}</div>
+        <div class="${c.change24h>=0?'up':'down'}">${c.change24h.toFixed(2)}%</div>
       </div>
-      <button class="ghost small-btn" onclick="closePos(${p.id})">平倉</button>
-    </div>
-  `).join('');
+    </div>`).join('');
 }
 
-async function claimOnline(){
-  if(!me){
-    openAuth('login');
-    return;
-  }
-
-  const r = await fetch('/api/claim-online',{method:'POST'});
-  const data = await r.json();
-
-  if(!r.ok) alert(data.error || '還沒滿 30 分鐘');
-  else loadMe();
+function renderMarket() {
+  const q = document.getElementById('searchCoin').value.toLowerCase();
+  const list = coins.filter(c => c.symbol.toLowerCase().includes(q));
+  document.getElementById('marketList').innerHTML = list.map(c => `
+    <div class="coin-row" onclick="openTrade('${c.id}')">
+      <div><strong>${c.symbol}</strong><div class="muted">${c.name}</div></div>
+      <div style="text-align:right">
+        <div>${c.price.toFixed(4)}</div>
+        <div class="${c.change24h>=0?'up':'down'}">${c.change24h.toFixed(2)}%</div>
+      </div>
+    </div>`).join('');
 }
 
-async function createCoinPrompt(){
-  if(!me){
-    openAuth('login');
-    return;
-  }
-
-  const name = prompt('幣名稱');
-  if(!name) return;
-
-  const symbol = prompt('代號，例如 ABC');
-  if(!symbol) return;
-
-  const price = Number(prompt('初始價格', '1'));
-  const supply = Number(prompt('供應量', '1000000000'));
-
-  const r = await fetch('/api/create-coin',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({name, symbol, price, supply})
-  });
-
-  const data = await r.json();
-  if(!r.ok){
-    alert(data.error);
-    return;
-  }
-
-  loadCoins();
+function openTrade(id) {
+  selectedCoin = id;
+  showTab('trade');
 }
 
-loadCoins();
-loadMe();
-setInterval(poll, 1500);
-setInterval(loadCoins, 4000);
-setInterval(loadMe, 5000);
-setInterval(loadPositions, 3000);
+function setMode(m) {
+  tradeMode = m;
+  document.getElementById('segOpen').classList.toggle('active', m==='open');
+  document.getElementById('segClose').classList.toggle('active', m==='close');
+}
+
+async function loadTrade() {
+  await loadCoins();
+  await loadMe();
+  const c = coins.find(x => x.id === selectedCoin);
+  document.getElementById('pair').textContent = c.symbol + 'USDT';
+  document.getElementById('lastPrice').textContent = c.price.toFixed(4);
+  document.getElementById('pairChange').textContent = c.change24h.toFixed(2)+'%';
+  document.getElementById('avail').textContent = (me ? me.available : 0).toFixed(2)+' USDT';
+  renderBook();
+  renderPositions();
+}
+
+async function renderBook() {
+  const book = await api('/api/book/'+selectedCoin);
+  document.getElementById('asks').innerHTML = book.asks.slice().reverse().map(l =>
+    `<div class="book-row ask"><span>${l.price.toFixed(4)}</span><span>${l.qty.toFixed(2)}</span></div>`).join('');
+  document.getElementById('bids').innerHTML = book.bids.map(l =>
+    `<div class="book-row bid"><span>${l.price.toFixed(4)}</span><span>${l.qty.toFixed(2)}</span></div>`).join('');
+  const c = coins.find(x => x.id === selectedCoin);
+  document.getElementById('bookLast').textContent = c.price.toFixed(4);
+}
+
+function slideMargin() {
+  const pct = Number(document.querySelector('input[type=range]').value);
+  const avail = me ? me.available : 0;
+  document.getElementById('margin').value = (avail * pct / 100).toFixed(2);
+  calcLiq();
+}
+
+function calcLiq() {
+  const c = coins.find(x => x.id === selectedCoin);
+  const m = Number(document.getElementById('margin').value || 0);
+  const lev = 10;
+  if (!c || m <= 0) { document.getElementById('liq').textContent='--'; return; }
+  const notional = m * lev;
+  const maint = notional * 0.005;
+  const qty = notional / c.price;
+  const longLiq = Math.max(0, c.price - (m - maint) / qty);
+  document.getElementById('liq').textContent = longLiq.toFixed(4);
+}
+
+async function submitTrade(side) {
+  if (!me) return openAuth();
+  const margin = Number(document.getElementById('margin').value);
+  if (tradeMode === 'close') {
+    try {
+      await api('/api/close-position', { method:'POST', body: JSON.stringify({ coinId: selectedCoin }) });
+      await loadTrade();
+    } catch(e) { alert(e.message); }
+    return;
+  }
+  try {
+    const r = await api('/api/position', {
+      method:'POST',
+      body: JSON.stringify({ coinId: selectedCoin, side, margin, leverage: 10 })
+    });
+    alert(`開倉平均價 ${r.entry.toFixed(4)}\n強平價 ${r.liqPrice.toFixed(4)}`);
+    await loadTrade();
+  } catch(e) { alert(e.message); }
+}
+
+async function renderPositions() {
+  if (!me) { document.getElementById('positions').innerHTML='<div class="muted">登入後查看</div>'; return; }
+  const list = await api('/api/positions');
+  document.getElementById('positions').innerHTML = list.map(p => `
+    <div class="coin-row">
+      <div>
+        <strong>${p.coinId} ${p.side} ${p.leverage}x</strong>
+        <div class="muted">Entry ${p.entry.toFixed(4)}｜Liq ${p.liqPrice.toFixed(4)}</div>
+      </div>
+      <div class="${p.pnl>=0?'up':'down'}">${p.pnl.toFixed(2)}</div>
+    </div>`).join('') || '<div class="muted">無倉位</div>';
+}
+
+function openAuth() { document.getElementById('authModal').style.display='flex'; }
+function closeAuth() { document.getElementById('authModal').style.display='none'; }
+
+async function doAuth() {
+  const username = document.getElementById('authUser').value;
+  const password = document.getElementById('authPass').value;
+  try {
+    const r = await api('/api/login', { method:'POST', body: JSON.stringify({ username, password }) });
+    token = r.token; localStorage.setItem('token', token); me = r.user;
+    closeAuth(); loadTrade();
+  } catch {
+    const r = await api('/api/register', { method:'POST', body: JSON.stringify({ username, password }) });
+    token = r.token; localStorage.setItem('token', token); me = r.user;
+    closeAuth(); loadTrade();
+  }
+}
+
+function openRedeem() { document.getElementById('redeemModal').style.display='flex'; }
+function closeRedeem() { document.getElementById('redeemModal').style.display='none'; }
+
+async function submitRedeem() {
+  if (!me) return alert('請先登入');
+  try {
+    const r = await api('/api/redeem-gift', { method:'POST', body: JSON.stringify({ code: document.getElementById('giftCode').value }) });
+    alert(r.message); closeRedeem(); loadMe().then(loadTrade);
+  }loadTrade);
+  } catch(e) { alert(e.message); }
+}
+
+async function playSlot() {
+  if (!me) return openAuth();
+  const bet = Number(document.getElementById('slotBet').value);
+  try {
+    const start = await api('/api/slot/start', { method:'POST', body: JSON.stringify({ bet }) });
+    document.getElementById('reel').textContent = '跑 轉 中';
+    setTimeout(async () => {
+      document.getElementById('reel').textContent = start.reels.join(' ');
+      const s = await api('/api/slot/settle', { method:'POST', body: JSON.stringify({ id: start.id }) });
+      document.getElementById('slotMsg').textContent = `倍率 ${s.mult}x，派彩 ${s.payout}`;
+      await loadMe();
+    }, 2000);
+  } catch(e) { alert(e.message); }
+}
+
+async function playBac(pick) {
+  if (!me) return openAuth();
+  const bet = Number(document.getElementById('bacBet').value);
+  try {
+    const d = await api('/api/bac/start', { method:'POST', body: JSON.stringify({ bet, pick }) });
+    document.getElementById('pCards').textContent = d.player.join(' ');
+    document.getElementById('bCards').textContent = d.banker.join(' ');
+    document.getElementById('pVal').textContent = d.p;
+    document.getElementById('bVal').textContent = d.b;
+    const s = await api('/api/bac/settle', { method:'POST', body: JSON.stringify({ id: d.id }) });
+    document.getElementById('bacMsg').textContent = `${d.result}｜倍率 ${s.mult}x｜派彩 ${s.payout}`;
+    await loadMe();
+  } catch(e) { alert(e.message); }
+}
+
+loadHome();
+setInterval(() => {
+  if (document.getElementById('page-trade').classList.contains('active')) {
+    loadCoins().then(() => { renderBook(); renderPositions(); });
+  }
+}, 1500);
 </script>
 </body>
 </html>
