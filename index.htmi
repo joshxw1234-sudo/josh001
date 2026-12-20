@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>RUGX｜歡迎來到幣圈</title>
+<script src="https://unpkg.com/lightweight-charts@5.2.1/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root{
+    --bg:#0b0e11;
+    --panel:#12161c;
+    --panel2:#181d25;
+    --line:#232a35;
+    --txt:#eaecef;
+    --muted:#848e9c;
+    --green:#0ecb81;
+    --red:#f6465d;
+    --yellow:#f0b90b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    padding-bottom:78px;
+  }
+  header{
+    position:sticky;top:0;z-index:10;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 16px;background:rgba(11,14,17,.92);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800}
+  .brand .mark{
+    width:30px;height:30px;border-radius:8px;background:var(--yellow);
+    color:#111;display:grid;place-items:center;font-weight:900;
+  }
+  .brand small{display:block;color:var(--muted);font-size:10px;font-weight:500}
+  .wrap{padding:14px}
+  .hero{
+    border-radius:16px;padding:22px 18px;margin-bottom:14px;
+    background:
+      radial-gradient(1200px 200px at 20% 0%, rgba(240,185,11,.12), transparent),
+      linear-gradient(180deg,#151a22,#10141a);
+    border:1px solid var(--line);
+  }
+  .hero h1{margin:0 0 6px;font-size:26px}
+  .hero p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+  .hero .actions{display:flex;gap:10px;margin-top:16px}
+  button{
+    border:0;border-radius:10px;padding:12px 14px;font-weight:700;
+    color:#fff;cursor:pointer;
+  }
+  .primary{background:var(--yellow);color:#111}
+  .ghost{background:var(--panel2);border:1px solid var(--line)}
+  .card{
+    background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:14px;margin-bottom:12px;
+  }
+  .section-title{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-bottom:8px;font-size:14px;font-weight:700;
+  }
+  .muted{color:var(--muted);font-size:12px}
+  .coin-row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer;
+  }
+  .coin-row:last-child{border-bottom:0}
+  .coin-left{display:flex;align-items:center;gap:10px}
+  .avatar{
+    width:32px;height:32px;border-radius:50%;
+    background:var(--panel2);display:grid;place-items:center;
+    font-size:11px;font-weight:800;color:var(--yellow);
+  }
+  .up{color:var(--green)}
+  .down{color:var(--red)}
+  #chart{width:100%;height:300px;border-radius:10px;overflow:hidden}
+  .price-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+  .price{font-size:28px;font-weight:800}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .stat{background:var(--panel2);border-radius:10px;padding:10px}
+  .stat div:first-child{color:var(--muted);font-size:11px;margin-bottom:4px}
+  .trade{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .buy{background:var(--green)}
+  .sell{background:var(--red)}
+  input{
+    width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);color:#fff;margin-top:8px;
+  }
+  .tabbar{
+    position:fixed;bottom:0;left:0;right:0;
+    background:#0f1318;border-top:1px solid var(--line);
+    display:grid;grid-template-columns:repeat(5,1fr);padding:8px 4px;
+  }
+  .tab{text-align:center;font-size:11px;color:var(--muted)}
+  .tab.active{color:var(--txt)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="mark">R</div>
+    <div>
+      RUGX
+      <small>模擬幣圈</small>
+    </div>
+  </div>
+  <div class="muted" id="cash">未登入</div>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>歡迎來到幣圈</h1>
+    <p>即時模擬行情、K 棒、訂單與虛擬資金。沒有真實充值、提現或兌換。</p>
+    <div class="actions">
+      <button class="primary" onclick="document.getElementById('market').scrollIntoView()">進入 Market</button>
+      <button class="ghost" onclick="selectCoin(coins[0]?.id)">看交易</button>
+    </div>
+  </div>
+
+  <div class="card" id="market">
+    <div class="section-title">
+      <span>Market</span>
+      <span class="muted">熱門</span>
+    </div>
+    <div id="coinList"></div>
+  </div>
+
+  <div class="card">
+    <div class="price-head">
+      <div class="price" id="curPrice">—</div>
+      <div class="muted" id="curChange"></div>
+    </div>
+    <div id="chart"></div>
+
+    <div class="grid2">
+      <div class="stat">
+        <div>24h Volume</div>
+        <div id="vol">—</div>
+      </div>
+      <div class="stat">
+        <div>Market Cap</div>
+        <div id="mcap">—</div>
+      </div>
+    </div>
+
+    <input id="usd" placeholder="輸入 USDT 金額" value="100" />
+    <div class="trade">
+      <button class="buy" onclick="trade('buy')">買入</button>
+      <button class="sell" onclick="trade('sell')">賣出</button>
+    </div>
+  </div>
+</div>
+
+<div class="tabbar">
+  <div class="tab active">Home</div>
+  <div class="tab">Market</div>
+  <div class="tab">Portfolio</div>
+  <div class="tab">Arcade</div>
+  <div class="tab">More</div>
+</div>
+
+<script>
+let coins = [];
+let selectedId = null;
+let chart, candleSeries, volumeSeries;
+
+function fmt(n){
+  return Number(n).toLocaleString(undefined,{maximumFractionDigits:4});
+}
+
+async function loadCoins(){
+  const r = await fetch('/api/coins');
+  coins = await r.json();
+  const box = document.getElementById('coinList');
+  box.innerHTML = '';
+
+  for(const c of coins){
+    const d = document.createElement('div');
+    d.className = 'coin-row';
+    const up = c.change24h >= 0;
+    d.innerHTML = `
+      <div class="coin-left">
+        <div class="avatar">${c.symbol.slice(0,2)}</div>
+        <div>
+          <div>${c.symbol}</div>
+          <div class="muted">${c.name}</div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div>${fmt(c.price)}</div>
+        <div class="${up ? 'up' : 'down'}">${up ? '+' : ''}${fmt(c.change24h)}%</div>
+      </div>`;
+    d.onclick = () => selectCoin(c.id);
+    box.appendChild(d);
+  }
+
+  if(!selectedId && coins[0]) selectCoin(coins[0].id);
+}
+
+function initChart(){
+  const el = document.getElementById('chart');
+  chart = LightweightCharts.createChart(el,{
+    layout:{
+      background:{color:'#0b0e11'},
+      textColor:'#848e9c'
+    },
+    grid:{
+      vertLines:{color:'rgba(35,42,53,.35)'},
+      horzLines:{color:'rgba(35,42,53,.35)'}
+    },
+    rightPriceScale:{borderColor:'#232a35'},
+    timeScale:{borderColor:'#232a35'},
+    crosshair:{
+      vertLine:{color:'#5b6675',labelBackgroundColor:'#2b323d'},
+      horzLine:{color:'#5b6675',labelBackgroundColor:'#2b323d'}
+    }
+  });
+
+  candleSeries = chart.addSeries(LightweightCharts.CandlestickSeries,{
+    upColor:'#0ecb81',
+    downColor:'#f6465d',
+    borderVisible:false,
+    wickUpColor:'#0ecb81',
+    wickDownColor:'#f6465d'
+  });
+
+  volumeSeries = chart.addSeries(LightweightCharts.HistogramSeries,{
+    priceFormat:{type:'volume'},
+    priceScaleId:''
+  });
+  volumeSeries.priceScale().applyOptions({
+    scaleMargins:{top:.72,bottom:0}
+  });
+}
+
+async function selectCoin(id){
+  selectedId = id;
+  const r = await fetch('/api/coins/' + id);
+  const c = await r.json();
+
+  if(!chart) initChart();
+
+  candleSeries.setData(c.klines.map(k => ({
+    time:k.time, open:k.open, high:k.high, low:k.low, close:k.close
+  })));
+
+  volumeSeries.setData(c.klines.map(k => ({
+    time:k.time,
+    value:k.volume,
+    color:k.close >= k.open ? 'rgba(14,203,129,.45)' : 'rgba(246,70,93,.45)'
+  })));
+
+  chart.timeScale().fitContent();
+  updateHeader(c);
+}
+
+function updateHeader(c){
+  document.getElementById('curPrice').textContent = fmt(c.price);
+  document.getElementById('vol').textContent = fmt(c.volume24h);
+  document.getElementById('mcap').textContent = fmt(c.marketCap);
+
+  const up = c.change24h >= 0;
+  const el = document.getElementById('curChange');
+  el.textContent = `${up ? '+' : ''}${fmt(c.change24h)}%`;
+  el.className = up ? 'up' : 'down';
+}
+
+async function poll(){
+  if(!selectedId) return;
+  const r = await fetch('/api/coins/' + selectedId);
+  const c = await r.json();
+  updateHeader(c);
+
+  const last = c.klines[c.klines.length - 1];
+  if(last){
+    candleSeries.update({
+      time:last.time,
+      open:last.open,
+      high:last.high,
+      low:last.low,
+      close:last.close
+    });
+    volumeSeries.update({
+      time:last.time,
+      value:last.volume,
+      color:last.close >= last.open ? 'rgba(14,203,129,.45)' : 'rgba(246,70,93,.45)'
+    });
+  }
+}
+
+async function trade(side){
+  const usd = Number(document.getElementById('usd').value);
+  const r = await fetch('/api/trade',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({coinId:selectedId,side,usd})
+  });
+  const data = await r.json();
+  if(!r.ok) alert(data.error);
+  else poll();
+}
+
+async function loadMe(){
+  const r = await fetch('/api/me');
+  if(r.ok){
+    const u = await r.json();
+    document.getElementById('cash').textContent = fmt(u.cash) + ' USDT';
+  }
+}
+
+loadCoins();
+loadMe();
+setInterval(poll, 1500);
+setInterval(loadCoins, 4000);
+setInterval(loadMe, 5000);
+</script>
+</body>
+</html>
