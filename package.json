@@ -1,10 +1,11 @@
 {
   "name": "paper-exchange",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node -c server.js"
   },
   "dependencies": {
     "express": "^4.19.2"
