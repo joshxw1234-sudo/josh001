@@ -6,1027 +6,582 @@ const app = express();
 app.use(express.json());
 app.use(express.static(__dirname));
 
-// ============================================================
-// 1. 常數
-// ============================================================
 const FEE_RATE = 0.01;
 const MAINTENANCE_RATE = 0.005;
-const START_CASH = 10_000;
+const START_CASH = 10000;
 const GIFT_CODE = 'devid345';
-const GIFT_AMOUNT = 1_000_000_000;
+const GIFT_AMOUNT = 1000000000;
 const TRANSFER_FEE_RATE = 0.03;
-const USER_DAILY_TRANSFER_MAX = 100_000;
+const USER_DAILY_TRANSFER_MAX = 100000;
 
-// ============================================================
-// 2. 記憶體資料
-// ============================================================
-const users = {};          // username -> user
-const sessions = {};       // token -> username
+const users = {};
+const sessions = {};
 const coins = [];
-const candles = {};        // coinId -> candle[]
-const positions = [];      // 所有逐倉倉位
-const bets = [];           // 老虎機 / 百家樂注單
+const candles = {};
+const positions = [];
+const bets = [];
 
-// ============================================================
-// 3. 工具函式
-// ============================================================
-function randomBetween(min, max) {
+function rand(min, max) {
   return min + Math.random() * (max - min);
 }
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
 }
-
-function hashPassword(password) {
-  return crypto.createHash('sha256').update(password).digest('hex');
+function hashPw(p) {
+  return crypto.createHash('sha256').update(p).digest('hex');
 }
-
-function makeToken() {
+function token() {
   return crypto.randomBytes(16).toString('hex');
 }
-
-function findCoin(coinId) {
-  return coins.find(c => c.id === coinId);
+function findCoin(id) {
+  return coins.find(c => c.id === id);
 }
-
-function todayKey() {
+function today() {
   return new Date().toISOString().slice(0, 10);
 }
-
-function resetTransferDayIfNeeded(user) {
-  if (user.transferDay !== todayKey()) {
-    user.transferDay = todayKey();
-    user.transferUsedToday = 0;
+function available(u) {
+  return Number(u.cash || 0) - Number(u.locked || 0);
+}
+function resetTransfer(u) {
+  if (u.transferDay !== today()) {
+    u.transferDay = today();
+    u.transferUsedToday = 0;
   }
 }
 
-function availableCash(user) {
-  return Number(user.cash || 0) - Number(user.locked || 0);
-}
-
-// ============================================================
-// 4. 幣種初始化
-// ============================================================
-function createInitialCoins() {
+function createCoins() {
   coins.push(
-    {
-      id: 'btc',
-      symbol: 'BTC',
-      name: 'Bitcoin',
-      price: 68000,
-      open24h: 67500,
-      impactScale: 12_000_000,
-      bookDepth: 8_000_000,
-      mode: 'btc'
-    },
-    {
-      id: 'hoodc',
-      symbol: 'HOODC',
-      name: 'Hood Coin',
-      price: 10.64,
-      open24h: 10.20,
-      impactScale: 180_000,
-      bookDepth: 180_000,
-      mode: 'core',
-      phase: 'quiet',
-      phaseUntil: 0
-    },
-    {
-      id: 'blob',
-      symbol: 'BLOB',
-      name: 'Blob',
-      price: 10.11,
-      open24h: 10.80,
-      impactScale: 120_000,
-      bookDepth: 120_000,
-      mode: 'core',
-      phase: 'down',
-      phaseUntil: 0
-    },
-    {
-      id: 'fntoken',
-      symbol: 'FNTOKEN',
-      name: 'Fn Token',
-      price: 0.88,
-      open24h: 0.82,
-      impactScale: 60_000,
-      bookDepth: 60_000,
-      mode: 'core',
-      phase: 'pump',
-      phaseUntil: 0
-    }
+    { id: 'btc', symbol: 'BTC', name: 'Bitcoin', price: 68000, open24h: 67500, impactScale: 12000000, bookDepth: 8000000, mode: 'btc' },
+    { id: 'hoodc', symbol: 'HOODC', name: 'Hood', price: 10.64, open24h: 10.2, impactScale: 180000, bookDepth: 180000, mode: 'core', phase: 'quiet', phaseUntil: 0 },
+    { id: 'blob', symbol: 'BLOB', name: 'Blob', price: 10.11, open24h: 10.8, impactScale: 120000, bookDepth: 120000, mode: 'core', phase: 'down', phaseUntil: 0 },
+    { id: 'fntoken', symbol: 'FNTOKEN', name: 'Fn', price: 0.88, open24h: 0.82, impactScale: 60000, bookDepth: 60000, mode: 'core', phase: 'pump', phaseUntil: 0 }
   );
 }
 
-function seedCandles(coin) {
-  const result = [];
-  const nowMinute = Math.floor(Date.now() / 60000) * 60000;
-  let price = coin.price;
-
+function seedCandles(c) {
+  const arr = [];
+  const now = Math.floor(Date.now() / 60000) * 60000;
+  let p = c.price;
   for (let i = 30; i >= 1; i--) {
-    const open = price;
-    const drift = coin.mode === 'btc'
-      ? randomBetween(-0.001, 0.0012)
-      : randomBetween(-0.006, 0.007);
-
-    const close = Math.max(0.000001, open * (1 + drift));
-    const high = Math.max(open, close) * (1 + randomBetween(0, 0.004));
-    const low = Math.min(open, close) * (1 - randomBetween(0, 0.004));
-
-    result.push({
-      t: nowMinute - i * 60000,
-      o: open,
-      h: high,
-      l: low,
+    const o = p;
+    const drift = c.mode === 'btc' ? rand(-0.001, 0.0012) : rand(-0.006, 0.007);
+    const close = Math.max(0.000001, o * (1 + drift));
+    arr.push({
+      t: now - i * 60000,
+      o,
+      h: Math.max(o, close) * (1 + rand(0, 0.004)),
+      l: Math.min(o, close) * (1 - rand(0, 0.004)),
       c: close,
-      v: randomBetween(1000, 8000)
+      v: rand(1000, 8000)
     });
-
-    price = close;
+    p = close;
   }
-
-  candles[coin.id] = result;
-  coin.price = price;
+  candles[c.id] = arr;
+  c.price = p;
 }
 
-// ============================================================
-// 5. K 棒：每筆成交更新
-// ============================================================
-function applyFill(coin, fillPrice, fillUsd) {
-  coin.price = fillPrice;
-
-  const list = candles[coin.id];
+function applyFill(c, price, usd) {
+  c.price = price;
+  const list = candles[c.id];
   if (!list) return;
-
-  const currentMinute = Math.floor(Date.now() / 60000) * 60000;
+  const minute = Math.floor(Date.now() / 60000) * 60000;
   const last = list[list.length - 1];
-
-  if (!last || last.t !== currentMinute) {
-    list.push({
-      t: currentMinute,
-      o: fillPrice,
-      h: fillPrice,
-      l: fillPrice,
-      c: fillPrice,
-      v: fillUsd
-    });
-
+  if (!last || last.t !== minute) {
+    list.push({ t: minute, o: price, h: price, l: price, c: price, v: usd });
     if (list.length > 200) list.shift();
   } else {
-    last.h = Math.max(last.h, fillPrice);
-    last.l = Math.min(last.l, fillPrice);
-    last.c = fillPrice;
-    last.v += fillUsd;
+    last.h = Math.max(last.h, price);
+    last.l = Math.min(last.l, price);
+    last.c = price;
+    last.v += usd;
   }
 }
 
-// ============================================================
-// 6. 訂單簿與吃單
-// ============================================================
-function buildBook(coin) {
-  const tick = coin.price * 0.0004;
+function buildBook(c) {
+  const tick = c.price * 0.0004;
+  const qtyBase = c.price > 1000 ? 0.05 : 1000;
   const asks = [];
   const bids = [];
-
-  const qtyBase = coin.price > 1000 ? 0.05 : 1000;
-
   for (let i = 1; i <= 8; i++) {
-    asks.push({
-      price: coin.price + tick * i,
-      qty: randomBetween(2, 40) * qtyBase
-    });
-
-    bids.push({
-      price: coin.price - tick * i,
-      qty: randomBetween(2, 40) * qtyBase
-    });
+    asks.push({ price: c.price + tick * i, qty: rand(2, 40) * qtyBase });
+    bids.push({ price: c.price - tick * i, qty: rand(2, 40) * qtyBase });
   }
-
   return { asks, bids };
 }
 
-function walkBook(coin, side, usdAmount) {
-  const book = buildBook(coin);
+function walkBook(c, side, usd) {
+  const book = buildBook(c);
   const levels = side === 'buy' ? book.asks : book.bids;
-
-  let remainUsd = usdAmount;
-  let filledQty = 0;
-  let totalCost = 0;
-
-  for (const level of levels) {
-    const levelUsd = level.price * level.qty;
-    const takeUsd = Math.min(remainUsd, levelUsd);
-
-    filledQty += takeUsd / level.price;
-    totalCost += takeUsd;
-    remainUsd -= takeUsd;
-
-    if (remainUsd <= 0.0001) break;
+  let remain = usd;
+  let qty = 0;
+  let cost = 0;
+  for (const lv of levels) {
+    const lvUsd = lv.price * lv.qty;
+    const take = Math.min(remain, lvUsd);
+    qty += take / lv.price;
+    cost += take;
+    remain -= take;
+    if (remain <= 0.0001) break;
   }
+  const avg = qty > 0 ? cost / qty : c.price;
+  const impact = c.mode === 'btc'
+    ? (cost / c.impactScale) * 0.0008
+    : (cost / c.impactScale) * 0.01;
+  const next = side === 'buy' ? avg * (1 + impact) : avg * (1 - impact);
+  applyFill(c, Math.max(0.000001, next), cost);
+  return { avg, qty, cost, slippage: Math.abs(avg - c.price) / c.price };
+}
 
-  const avgPrice = filledQty > 0 ? totalCost / filledQty : coin.price;
-
-  let impact;
-  if (coin.mode === 'btc') {
-    impact = (totalCost / coin.impactScale) * 0.0008;
-  } else {
-    impact = (totalCost / coin.impactScale) * 0.01;
+function pnl(p, mark) {
+  return p.side === 'long'
+    ? (mark - p.entry) * p.qty
+    : (p.entry - mark) * p.qty;
+}
+function notional(p, price) {
+  return p.qty * price;
+}
+function liqPrice(p) {
+  const n = p.qty * p.entry;
+  const closeFee = n * FEE_RATE;
+  const maint = n * MAINTENANCE_RATE;
+  if (p.side === 'long') {
+    return Math.max(0, p.entry - (p.margin - maint - closeFee) / p.qty);
   }
-
-  const nextPrice = side === 'buy'
-    ? avgPrice * (1 + impact)
-    : avgPrice * (1 - impact);
-
-  applyFill(coin, Math.max(0.000001, nextPrice), totalCost);
-
-  return {
-    avg: avgPrice,
-    qty: filledQty,
-    cost: totalCost,
-    slippage: Math.abs(avgPrice - coin.price) / coin.price
-  };
+  return p.entry + (p.margin - maint - closeFee) / p.qty;
 }
-
-// ============================================================
-// 7. 合約：未實現損益、強平、結算
-// ============================================================
-function unrealizedPnl(position, markPrice) {
-  if (position.side === 'long') {
-    return (markPrice - position.entry) * position.qty;
-  }
-  return (position.entry - markPrice) * position.qty;
+function equity(p, mark) {
+  const closeFee = p.qty * mark * FEE_RATE;
+  return Math.max(0, p.margin + pnl(p, mark) - closeFee);
 }
-
-function positionNotional(position, price) {
-  return position.qty * price;
-}
-
-function calcLiqPrice(position) {
-  const notional = position.qty * position.entry;
-  const closeFee = notional * FEE_RATE;
-  const maintenance = notional * MAINTENANCE_RATE;
-
-  if (position.side === 'long') {
-    return Math.max(
-      0,
-      position.entry - (position.margin - maintenance - closeFee) / position.qty
-    );
-  }
-
-  return position.entry + (position.margin - maintenance - closeFee) / position.qty;
-}
-
-function positionEquity(position, markPrice) {
-  const pnl = unrealizedPnl(position, markPrice);
-  const closeFee = position.qty * markPrice * FEE_RATE;
-  return Math.max(0, position.margin + pnl - closeFee);
-}
-
-function settlePosition(position, reason) {
-  const coin = findCoin(position.coinId);
-  const markPrice = coin ? coin.price : position.entry;
-
-  const pnl = unrealizedPnl(position, markPrice);
-  const closeFee = position.qty * markPrice * FEE_RATE;
-  const rawReturn = position.margin + pnl - closeFee;
-  const returned = Number.isFinite(rawReturn) ? Math.max(0, rawReturn) : 0;
-
-  const owner = users[position.userId];
+function settle(p, reason) {
+  const c = findCoin(p.coinId);
+  const mark = c ? c.price : p.entry;
+  const closeFee = p.qty * mark * FEE_RATE;
+  const raw = p.margin + pnl(p, mark) - closeFee;
+  const returned = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+  const owner = users[p.userId];
   if (owner) {
     owner.cash = Math.max(0, owner.cash + returned);
-    owner.locked = Math.max(0, owner.locked - position.margin);
+    owner.locked = Math.max(0, owner.locked - p.margin);
   }
-
-  return { returned, pnl, closeFee, markPrice, reason };
+  return { returned, pnl: pnl(p, mark), closeFee, mark, reason };
 }
 
-// ============================================================
-// 8. 公開使用者資料
-// ============================================================
-function publicUser(user) {
+function publicUser(u) {
   return {
-    username: user.username,
-    cash: user.cash,
-    locked: user.locked,
-    available: availableCash(user),
-    balances: user.balances,
-    giftClaimed: user.giftClaimed,
-    transferUsedToday: user.transferUsedToday || 0,
-    transferDay: user.transferDay || todayKey()
+    username: u.username,
+    cash: u.cash,
+    locked: u.locked,
+    available: available(u),
+    balances: u.balances,
+    giftClaimed: u.giftClaimed,
+    transferUsedToday: u.transferUsedToday || 0,
+    transferDay: u.transferDay || today()
   };
 }
 
 function auth(req, res, next) {
-  const token = req.headers.authorization?.replace('Bearer ', '');
-  const username = sessions[token];
-
-  if (!username || !users[username]) {
-    return res.status(401).json({ error: '請先登入' });
-  }
-
-  req.username = username;
-  req.user = users[username];
+  const t = req.headers.authorization?.replace('Bearer ', '');
+  const name = sessions[t];
+  if (!name || !users[name]) return res.status(401).json({ error: '請先登入' });
+  req.username = name;
+  req.user = users[name];
   next();
 }
 
-// ============================================================
-// 9. 註冊 / 登入 / 兌換
-// ============================================================
 app.post('/api/register', (req, res) => {
   const { username, password } = req.body || {};
-
-  if (!username || !password) {
-    return res.status(400).json({ error: '帳號或密碼不能空白' });
-  }
-
-  if (users[username]) {
-    return res.status(400).json({ error: '使用者已存在' });
-  }
-
+  if (!username || !password) return res.status(400).json({ error: '帳號或密碼不能空白' });
+  if (users[username]) return res.status(400).json({ error: '使用者已存在' });
   users[username] = {
     username,
-    passHash: hashPassword(password),
+    passHash: hashPw(password),
     cash: START_CASH,
     locked: 0,
     giftClaimed: false,
     balances: { USDT: START_CASH },
-    transferDay: todayKey(),
+    transferDay: today(),
     transferUsedToday: 0
   };
-
-  const token = makeToken();
-  sessions[token] = username;
-
-  res.json({ ok: true, token, user: publicUser(users[username]) });
+  const t = token();
+  sessions[t] = username;
+  res.json({ ok: true, token: t, user: publicUser(users[username]) });
 });
 
 app.post('/api/login', (req, res) => {
   const { username, password } = req.body || {};
-  const user = users[username];
-
-  if (!user || user.passHash !== hashPassword(password)) {
+  const u = users[username];
+  if (!u || u.passHash !== hashPw(password)) {
     return res.status(400).json({ error: '帳號或密碼錯誤' });
   }
-
-  const token = makeToken();
-  sessions[token] = username;
-
-  res.json({ ok: true, token, user: publicUser(user) });
+  const t = token();
+  sessions[t] = username;
+  res.json({ ok: true, token: t, user: publicUser(u) });
 });
 
-app.get('/api/me', auth, (req, res) => {
-  res.json(publicUser(req.user));
-});
+app.get('/api/me', auth, (req, res) => res.json(publicUser(req.user)));
 
 app.post('/api/redeem-gift', auth, (req, res) => {
-  const user = req.user;
-
-  if (user.giftClaimed) {
-    return res.status(400).json({ error: '已經領過兌換碼' });
-  }
-
-  if (req.body?.code !== GIFT_CODE) {
-    return res.status(400).json({ error: '兌換碼錯誤' });
-  }
-
-  user.cash = Math.max(0, user.cash + GIFT_AMOUNT);
-  user.balances.USDT = user.cash;
-  user.giftClaimed = true;
-
-  res.json({ ok: true, message: '已兌換', user: publicUser(user) });
+  const u = req.user;
+  if (u.giftClaimed) return res.status(400).json({ error: '已經領過' });
+  if (req.body?.code !== GIFT_CODE) return res.status(400).json({ error: '兌換碼錯誤' });
+  u.cash = Math.max(0, u.cash + GIFT_AMOUNT);
+  u.balances.USDT = u.cash;
+  u.giftClaimed = true;
+  res.json({ ok: true, user: publicUser(u) });
 });
 
-// ============================================================
-// 10. 行情 API
-// ============================================================
 app.get('/api/coins', (req, res) => {
-  const data = coins.map(coin => ({
-    ...coin,
-    change24h: ((coin.price - coin.open24h) / coin.open24h) * 100
-  }));
-
-  res.json(data);
+  res.json(coins.map(c => ({
+    ...c,
+    change24h: ((c.price - c.open24h) / c.open24h) * 100
+  })));
 });
 
-app.get('/api/candles/:id', (req, res) => {
-  const coin = findCoin(req.params.id);
-  if (!coin) return res.status(404).json({ error: '找不到幣種' });
-  res.json(candles[coin.id] || []);
+app.get('/api/candles.get('/api/candles/:id', (req, res) => {
+  const c = findCoin(req.params.id);
+  if (!c) return res.status(404).json({ error: '找不到幣' });
+  res.json(candles[c.id] || []);
 });
 
 app.get('/api/book/:id', (req, res) => {
-  const coin = findCoin(req.params.id);
-  if (!coin) return res.status(404).json({ error: '找不到幣種' });
-  res.json(buildBook(coin));
+  const c = findCoin(req.params.id);
+  if (!c) return res.status(404).json({ error: '找不到幣' });
+  res.json(buildBook(c));
 });
 
-// ============================================================
-// 11. 現貨買賣
-// ============================================================
 app.post('/api/spot', auth, (req, res) => {
-  const user = req.user;
+  const u = req.user;
   const { coinId, side, usd } = req.body || {};
-  const coin = findCoin(coinId);
+  const c = findCoin(coinId);
   const amount = Number(usd);
-
-  if (!coin || !Number.isFinite(amount) || amount <= 0) {
-    return res.status(400).json({ error: '參數錯誤' });
-  }
-
-  if (side !== 'buy' && side !== 'sell') {
-    return res.status(400).json({ error: '方向錯誤' });
-  }
-
-  user.balances.USDT = Number(user.balances.USDT || 0);
-  user.balances[coinId] = Number(user.balances[coinId] || 0);
+  if (!c || !Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: '參數錯誤' });
+  if (side !== 'buy' && side !== 'sell') return res.status(400).json({ error: '方向錯誤' });
+  u.balances.USDT = Number(u.balances.USDT || 0);
+  u.balances[coinId] = Number(u.balances[coinId] || 0);
 
   if (side === 'buy') {
-    const available = availableCash(user);
-    if (amount > available) {
-      return res.status(400).json({ error: '資產不足' });
-    }
-
-    const fill = walkBook(coin, 'buy', amount);
+    if (amount > available(u)) return res.status(400).json({ error: '資產不足' });
+    const fill = walkBook(c, 'buy', amount);
     const fee = fill.cost * FEE_RATE;
-
-    if (fill.cost + fee > available) {
-      return res.status(400).json({ error: '資產不足' });
-    }
-
-    user.cash = Math.max(0, user.cash - (fill.cost + fee));
-    user.balances.USDT = user.cash;
-    user.balances[coinId] += fill.qty;
-
-    return res.json({
-      ok: true,
-      avgPrice: fill.avg,
-      qty: fill.qty,
-      fee,
-      balances: user.balances
-    });
+    if (fill.cost + fee > available(u)) return res.status(400).json({ error: '資產不足' });
+    u.cash = Math.max(0, u.cash - (fill.cost + fee));
+    u.balances.USDT = u.cash;
+    u.balances[coinId] += fill.qty;
+    return res.json({ ok: true, avgPrice: fill.avg, qty: fill.qty, fee, balances: u.balances });
   }
 
-  const fill = walkBook(coin, 'sell', amount);
-
-  if (fill.qty > user.balances[coinId]) {
-    return res.status(400).json({ error: '幣不足' });
-  }
-
+  const fill = walkBook(c, 'sell', amount);
+  if (fill.qty > u.balances[coinId]) return res.status(400).json({ error: '幣不足' });
   const fee = fill.cost * FEE_RATE;
   const net = fill.cost - fee;
-
-  user.balances[coinId] -= fill.qty;
-  user.cash = Math.max(0, user.cash + net);
-  user.balances.USDT = user.cash;
-
-  res.json({
-    ok: true,
-    avgPrice: fill.avg,
-    qty: fill.qty,
-    fee,
-    balances: user.balances
-  });
+  u.balances[coinId] -= fill.qty;
+  u.cash = Math.max(0, u.cash + net);
+  u.balances.USDT = u.cash;
+  res.json({ ok: true, avgPrice: fill.avg, qty: fill.qty, fee, balances: u.balances });
 });
 
-// ============================================================
-// 12. 合約開倉 / 查倉 / 平倉
-// ============================================================
 app.post('/api/position', auth, (req, res) => {
-  const user = req.user;
+  const u = req.user;
   const { coinId, side, margin, leverage } = req.body || {};
-  const coin = findCoin(coinId);
-  const marginValue = Number(margin);
-  const leverageValue = clamp(Number(leverage) || 1, 1, 100);
+  const c = findCoin(coinId);
+  const m = Number(margin);
+  const lev = clamp(Number(leverage) || 1, 1, 100);
+  if (!c || !Number.isFinite(m) || m <= 0) return res.status(400).json({ error: '參數錯誤' });
+  if (side !== 'long' && side !== 'short') return res.status(400).json({ error: '方向錯誤' });
+  if (m > available(u)) return res.status(400).json({ error: '資產不足' });
 
-  if (!coin || !Number.isFinite(marginValue) || marginValue <= 0) {
-    return res.status(400).json({ error: '參數錯誤' });
-  }
-
-  if (side !== 'long' && side !== 'short') {
-    return res.status(400).json({ error: '方向錯誤' });
-  }
-
-  const available = availableCash(user);
-  if (marginValue > available) {
-    return res.status(400).json({ error: '資產不足' });
-  }
-
-  const notional = marginValue * leverageValue;
-  const fill = walkBook(
-    coin,
-    side === 'long' ? 'buy' : 'sell',
-    notional
-  );
-
+  const notionalValue = m * lev;
+  const fill = walkBook(c, side === 'long' ? 'buy' : 'sell', notionalValue);
   const openFee = fill.cost * FEE_RATE;
-  if (marginValue + openFee > available) {
-    return res.status(400).json({ error: '資產不足' });
-  }
+  if (m + openFee > available(u)) return res.status(400).json({ error: '資產不足' });
 
-  // 開倉只凍結保證金、扣開倉手續費
-  user.locked += marginValue;
-  user.cash = Math.max(0, user.cash - openFee);
+  u.locked += m;
+  u.cash = Math.max(0, u.cash - openFee);
 
-  const position = {
-    userId: user.username,
+  const p = {
+    userId: u.username,
     coinId,
     side,
     entry: fill.avg,
     qty: fill.qty,
-    margin: marginValue,
-    leverage: leverageValue,
+    margin: m,
+    leverage: lev,
     openedAt: Date.now()
   };
-
-  position.liqPrice = calcLiqPrice(position);
-  positions.push(position);
-
-  res.json({
-    ok: true,
-    entry: position.entry,
-    qty: position.qty,
-    liqPrice: position.liqPrice,
-    openFee
-  });
+  p.liqPrice = liqPrice(p);
+  positions.push(p);
+  res.json({ ok: true, entry: p.entry, qty: p.qty, liqPrice: p.liqPrice, openFee });
 });
 
 app.get('/api/positions', auth, (req, res) => {
   const list = positions
     .filter(p => p.userId === req.username)
     .map(p => {
-      const coin = findCoin(p.coinId);
-      const mark = coin.price;
-
+      const c = findCoin(p.coinId);
+      const mark = c.price;
       return {
         ...p,
         markPrice: mark,
-        pnl: unrealizedPnl(p, mark),
-        equity: positionEquity(p, mark),
-        maintenance: positionNotional(p, mark) * MAINTENANCE_RATE,
+        pnl: pnl(p, mark),
+        equity: equity(p, mark),
+        maintenance: notional(p, mark) * MAINTENANCE_RATE,
         liqPrice: p.liqPrice
       };
     });
-
   res.json(list);
 });
 
 app.post('/api/close-position', auth, (req, res) => {
-  const index = positions.findIndex(
-    p => p.userId === req.username && p.coinId === req.body.coinId
-  );
-
-  if (index < 0) {
-    return res.status(404).json({ error: '找不到倉位' });
-  }
-
-  const position = positions[index];
-  const result = settlePosition(position, 'manual');
-  positions.splice(index, 1);
-
+  const i = positions.findIndex(p => p.userId === req.username && p.coinId === req.body.coinId);
+  if (i < 0) return res.status(404).json({ error: '找不到倉位' });
+  const p = positions[i];
+  const result = settle(p, 'manual');
+  positions.splice(i, 1);
   res.json({ ok: true, ...result, cash: req.user.cash });
 });
 
-// ============================================================
-// 13. 老虎機
-// ============================================================
-function rollSlot5() {
+function rollSlot() {
   const symbols = ['7', '★', '◆', '●'];
   const reels = [];
-
-  for (let i = 0; i < 5; i++) {
-    reels.push(symbols[Math.floor(Math.random() * symbols.length)]);
-  }
-
+  for (let i = 0; i < 5; i++) reels.push(symbols[Math.floor(Math.random() * symbols.length)]);
   let mult = 0;
-
   for (let i = 0; i < 5; i++) {
     let run = 1;
-
-    for (let j = i + 1; j < 5 && reels[j] === reels[i]; j++) {
-      run++;
-    }
-
-    if (run >= 2) {
-      mult = Math.max(mult, [0, 2, 3, 4, 50][run]);
-    }
+    for (let j = i + 1; j < 5 && reels[j] === reels[i]; j++) run++;
+    if (run >= 2) mult = Math.max(mult, [0, 2, 3, 4, 50][run]);
   }
-
   return { reels, mult };
 }
 
 app.post('/api/slot/start', auth, (req, res) => {
-  const user = req.user;
+  const u = req.user;
   const bet = Number(req.body?.bet);
-
-  if (!Number.isFinite(bet) || bet <= 0) {
-    return res.status(400).json({ error: '下注金額錯誤' });
-  }
-
-  if (bet > availableCash(user)) {
-    return res.status(400).json({ error: '資產不足' });
-  }
-
-  // 開注只凍結
-  user.locked += bet;
-
-  const result = rollSlot5();
+  if (!Number.isFinite(bet) || bet <= 0) return res.status(400).json({ error: '下注錯誤' });
+  if (bet > available(u)) return res.status(400).json({ error: '資產不足' });
+  u.locked += bet;
+  const r = rollSlot();
   const id = crypto.randomBytes(8).toString('hex');
-
-  bets.push({
-    id,
-    user: user.username,
-    bet,
-    reels: result.reels,
-    mult: result.mult,
-    settled: false
-  });
-
-  res.json({ ok: true, id, reels: result.reels });
+  bets.push({ id, user: u.username, bet, reels: r.reels, mult: r.mult, settled: false });
+  res.json({ ok: true, id, reels: r.reels });
 });
 
 app.post('/api/slot/settle', auth, (req, res) => {
-  const betRecord = bets.find(
-    b => b.id === req.body?.id && b.user === req.username
-  );
-
-  if (!betRecord) {
-    return res.status(400).json({ error: '找不到注單' });
-  }
-
-  if (betRecord.settled) {
-    return res.status(400).json({ error: '已經結算' });
-  }
-
-  const user = req.user;
-
-  // 先釋放原本凍結的本金
-  user.locked = Math.max(0, user.locked - betRecord.bet);
-
+  const b = bets.find(x => x.id === req.body?.id && x.user === req.username);
+  if (!b) return res.status(400).json({ error: '找不到注單' });
+  if (b.settled) return res.status(400).json({ error: '已結算' });
+  const u = req.user;
+  u.locked = Math.max(0, u.locked - b.bet);
   let payout = 0;
   let profit = 0;
-
-  if (betRecord.mult > 0) {
-    // 總派彩包含本金
-    payout = betRecord.bet * betRecord.mult;
-    profit = payout - betRecord.bet;
-    user.cash = Math.max(0, user.cash + payout);
+  if (b.mult > 0) {
+    payout = b.bet * b.mult;
+    profit = payout - b.bet;
+    u.cash = Math.max(0, u.cash + payout);
   } else {
-    // 輸：釋放凍結後，再扣原注
-    user.cash = Math.max(0, user.cash - betRecord.bet);
-    profit = -betRecord.bet;
+    u.cash = Math.max(0, u.cash - b.bet);
+    profit = -b.bet;
   }
-
-  betRecord.settled = true;
-
-  res.json({
-    ok: true,
-    mult: betRecord.mult,
-    profit,
-    returned: payout,
-    cash: user.cash
-  });
+  b.settled = true;
+  res.json({ ok: true, mult: b.mult, profit, returned: payout, cash: u.cash });
 });
 
-// ============================================================
-// 14. 百家樂
-// ============================================================
-function cardValue(rank) {
-  if (rank === 'A') return 1;
-  if (rank === '0' || rank === 'J' || rank === 'Q' || rank === 'K') return 0;
-  return Number(rank);
+function cardValue(r) {
+  if (r === 'A') return 1;
+  if (r === '0' || r === 'J' || r === 'Q' || r === 'K') return 0;
+  return Number(r);
 }
-
 function makeShoe() {
   const suits = ['♠', '♥', '♦', '♣'];
   const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'J', 'Q', 'K'];
   const deck = [];
-
-  for (let d = 0; d < 8; d++) {
-    for (const suit of suits) {
-      for (const rank of ranks) {
-        deck.push({ r: rank, s: suit });
-      }
-    }
-  }
-
+  for (let d = 0; d < 8; d++)
+    for (const s of suits)
+      for (const r of ranks) deck.push({ r, s });
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
-
   return deck;
 }
-
 function sumCards(cards) {
-  return cards.reduce((sum, card) => sum + cardValue(card.r), 0) % 10;
+  return cards.reduce((s, c) => s + cardValue(c.r), 0) % 10;
 }
-
-function dealBaccarat() {
+function dealBac() {
   const shoe = makeShoe();
   const draw = () => shoe.pop();
-
   const player = [draw(), draw()];
   const banker = [draw(), draw()];
-
-  let playerPoint = sumCards(player);
-  let bankerPoint = sumCards(banker);
-  let playerThird = null;
-
-  if (playerPoint < 8 && bankerPoint < 8) {
-    if (playerPoint <= 5) {
-      playerThird = draw();
-      player.push(playerThird);
-      playerPoint = sumCards(player);
+  let pp = sumCards(player);
+  let bp = sumCards(banker);
+  let third = null;
+  if (pp < 8 && bp < 8) {
+    if (pp <= 5) {
+      third = draw();
+      player.push(third);
+      pp = sumCards(player);
     }
-
-    if (!playerThird) {
-      if (bankerPoint <= 5) {
-        banker.push(draw());
-      }
+    if (!third) {
+      if (bp <= 5) banker.push(draw());
     } else {
-      const thirdValue = cardValue(playerThird.r);
-
-      if (bankerPoint <= 2) {
-        banker.push(draw());
-      } else if (bankerPoint === 3 && thirdValue !== 8) {
-        banker.push(draw());
-      } else if (bankerPoint === 4 && thirdValue >= 2 && thirdValue <= 7) {
-        banker.push(draw());
-      } else if (bankerPoint === 5 && thirdValue >= 4 && thirdValue <= 7) {
-        banker.push(draw());
-      } else if (bankerPoint === 6 && (thirdValue === 6 || thirdValue === 7)) {
-        banker.push(draw());
-      }
+      const tv = cardValue(third.r);
+      if (bp <= 2) banker.push(draw());
+      else if (bp === 3 && tv !== 8) banker.push(draw());
+      else if (bp === 4 && tv >= 2 && tv <= 7) banker.push(draw());
+      else if (bp === 5 && tv >= 4 && tv <= 7) banker.push(draw());
+      else if (bp === 6 && (tv === 6 || tv === 7)) banker.push(draw());
     }
-
-    bankerPoint = sumCards(banker);
+    bp = sumCards(banker);
   }
-
   let result = 'tie';
-  if (playerPoint > bankerPoint) result = 'player';
-  else if (bankerPoint > playerPoint) result = 'banker';
-
-  return {
-    player,
-    banker,
-    p: playerPoint,
-    b: bankerPoint,
-    result
-  };
+  if (pp > bp) result = 'player';
+  else if (bp > pp) result = 'banker';
+  return { player, banker, p: pp, b: bp, result };
 }
 
 app.post('/api/bac/start', auth, (req, res) => {
-  const user = req.user;
+  const u = req.user;
   const bet = Number(req.body?.bet);
   const pick = req.body?.pick;
-
-  if (!Number.isFinite(bet) || bet <= 0) {
-    return res.status(400).json({ error: '下注金額錯誤' });
-  }
-
-  if (pick !== 'player' && pick !== 'banker' && pick !== 'tie') {
-    return res.status(400).json({ error: '請選擇閒、莊或和' });
-  }
-
-  if (bet > availableCash(user)) {
-    return res.status(400).json({ error: '資產不足' });
-  }
-
-  user.locked += bet;
-
-  const deal = dealBaccarat();
+  if (!Number.isFinite(bet) || bet <= 0) return res.status(400).json({ error: '下注錯誤' });
+  if (pick !== 'player' && pick !== 'banker' && pick !== 'tie') return res.status(400).json({ error: '請選莊閒和' });
+  if (bet > available(u)) return res.status(400).json({ error: '資產不足' });
+  u.locked += bet;
+  const d = dealBac();
   const id = crypto.randomBytes(8).toString('hex');
-
-  bets.push({
-    id,
-    user: user.username,
-    bet,
-    pick,
-    player: deal.player,
-    banker: deal.banker,
-    p: deal.p,
-    b: deal.b,
-    result: deal.result,
-    settled: false
-  });
-
-  res.json({ ok: true, id, ...deal });
+  bets.push({ id, user: u.username, bet, pick, ...d, settled: false });
+  res.json({ ok: true, id, ...d });
 });
 
 app.post('/api/bac/settle', auth, (req, res) => {
-  const betRecord = bets.find(
-    b => b.id === req.body?.id && b.user === req.username
-  );
-
-  if (!betRecord) {
-    return res.status(400).json({ error: '找不到注單' });
-  }
-
-  if (betRecord.settled) {
-    return res.status(400).json({ error: '已經結算' });
-  }
-
-  const user = req.user;
-  user.locked = Math.max(0, user.locked - betRecord.bet);
-
+  const b = bets.find(x => x.id === req.body?.id && x.user === req.username);
+  if (!b) return res.status(400).json({ error: '找不到注單' });
+  if (b.settled) return res.status(400).json({ error: '已結算' });
+  const u = req.user;
+  u.locked = Math.max(0, u.locked - b.bet);
   let mult = 0;
-  if (betRecord.result === betRecord.pick) {
-    mult = betRecord.pick === 'tie' ? 9 : 2;
-  }
-
+  if (b.result === b.pick) mult = b.pick === 'tie' ? 9 : 2;
   let payout = 0;
   let profit = 0;
-
   if (mult > 0) {
-    payout = betRecord.bet * mult;
-    profit = payout - betRecord.bet;
-    user.cash = Math.max(0, user.cash + payout);
+    payout = b.bet * mult;
+    profit = payout - b.bet;
+    u.cash = Math.max(0, u.cash + payout);
   } else {
-    user.cash = Math.max(0, user.cash - betRecord.bet);
-    profit = -betRecord.bet;
+    u.cash = Math.max(0, u.cash - b.bet);
+    profit = -b.bet;
   }
-
-  betRecord.settled = true;
-
-  res.json({
-    ok: true,
-    result: betRecord.result,
-    mult,
-    profit,
-    returned: payout,
-    cash: user.cash
-  });
+  b.settled = true;
+  res.json({ ok: true, result: b.result, mult, profit, returned: payout, cash: u.cash });
 });
 
-// ============================================================
-// 15. 玩家互轉
-// ============================================================
 app.post('/api/transfer', auth, (req, res) => {
-  const sender = req.user;
+  const s = req.user;
   const { to, amount } = req.body || {};
   const amt = Number(amount);
-
-  if (!to || !Number.isFinite(amt) || amt <= 0) {
-    return res.status(400).json({ error: '參數錯誤' });
-  }
-
-  if (to === sender.username) {
-    return res.status(400).json({ error: '不能轉給自己' });
-  }
-
-  const receiver = users[to];
-  if (!receiver) {
-    return res.status(400).json({ error: '收件玩家不存在' });
-  }
-
-  resetTransferDayIfNeeded(sender);
-
+  if (!to || !Number.isFinite(amt) || amt <= 0) return res.status(400).json({ error: '參數錯誤' });
+  if (to === s.username) return res.status(400).json({ error: '不能轉自己' });
+  const r = users[to];
+  if (!r) return res.status(400).json({ error: '收件者不存在' });
+  resetTransfer(s);
   const fee = amt * TRANSFER_FEE_RATE;
-  const totalDebit = amt + fee;
-
-  if (totalDebit > availableCash(sender)) {
-    return res.status(400).json({ error: '資產不足' });
-  }
-
-  if (sender.transferUsedToday + totalDebit > USER_DAILY_TRANSFER_MAX) {
-    return res.status(400).json({ error: '超過今日轉帳上限' });
-  }
-
-  sender.cash = Math.max(0, sender.cash - totalDebit);
-  sender.balances.USDT = sender.cash;
-  sender.transferUsedToday += totalDebit;
-
-  receiver.cash = Math.max(0, receiver.cash + amt);
-  receiver.balances.USDT = receiver.cash;
-
-  res.json({
-    ok: true,
-    sent: amt,
-    fee,
-    totalDebit,
-    user: publicUser(sender)
-  });
+  const total = amt + fee;
+  if (total > available(s)) return res.status(400).json({ error: '資產不足' });
+  if (s.transferUsedToday + total > USER_DAILY_TRANSFER_MAX) return res.status(400).json({ error: '超過上限' });
+  s.cash = Math.max(0, s.cash - total);
+  s.balances.USDT = s.cash;
+  s.transferUsedToday += total;
+  r.cash = Math.max(0, r.cash + amt);
+  r.balances.USDT = r.cash;
+  res.json({ ok: true, sent: amt, fee, totalDebit: total, user: publicUser(s) });
 });
 
 app.get('/api/transfer/info', auth, (req, res) => {
-  const user = req.user;
-  resetTransferDayIfNeeded(user);
-
+  const u = req.user;
+  resetTransfer(u);
   res.json({
     feeRate: TRANSFER_FEE_RATE,
     dailyMax: USER_DAILY_TRANSFER_MAX,
-    usedToday: user.transferUsedToday,
-    remaining: USER_DAILY_TRANSFER_MAX - user.transferUsedToday
+    usedToday: u.transferUsedToday,
+    remaining: USER_DAILY_TRANSFER_MAX - u.transferUsedToday
   });
 });
 
-// ============================================================
-// 16. 後台模擬成交
-// ============================================================
-function updateCorePhase(coin) {
+function updatePhase(c) {
   const now = Date.now();
-
-  if (now < coin.phaseUntil) return;
-
-  if (coin.id === 'hoodc') {
+  if (now < c.phaseUntil) return;
+  if (c.id === 'hoodc') {
     const phases = [
-      { name: 'quiet', ms: randomBetween(20000, 40000) },
-      { name: 'accumulate', ms: randomBetween(30000, 60000) },
-      { name: 'pump', ms: randomBetween(25000, 45000) },
-      { name: 'pullback', ms: randomBetween(15000, 30000) }
+      { name: 'quiet', ms: rand(20000, 40000) },
+      { name: 'accumulate', ms: rand(30000, 60000) },
+      { name: 'pump', ms: rand(25000, 45000) },
+      { name: 'pullback', ms: rand(15000, 30000) }
     ];
-
-    const index = phases.findIndex(p => p.name === coin.phase);
-    const next = phases[(index + 1) % phases.length];
-    coin.phase = next.name;
-    coin.phaseUntil = now + next.ms;
-  } else if (coin.id === 'blob') {
-    coin.phase = Math.random() > 0.25 ? 'down' : 'rebound';
-    coin.phaseUntil = now + randomBetween(20000, 50000);
-  } else if (coin.id === 'fntoken') {
+    const i = phases.findIndex(p => p.name === c.phase);
+    const next = phases[(i + 1) % phases.length];
+    c.phase = next.name;
+    c.phaseUntil = now + next.ms;
+  } else if (c.id === 'blob') {
+    c.phase = Math.random() > 0.25 ? 'down' : 'rebound';
+    c.phaseUntil = now + rand(20000, 50000);
+  } else if (c.id === 'fntoken') {
     const phases = ['pump', 'dump', 'sideways'];
-    const index = phases.indexOf(coin.phase);
-    const next = phases[(index + 1) % phases.length];
-    coin.phase = next;
-
-    if (next === 'pump') {
-      coin.phaseUntil = now + randomBetween(60000, 120000);
-    } else if (next === 'dump') {
-      coin.phaseUntil = now + randomBetween(20000, 40000);
-    } else {
-      coin.phaseUntil = now + randomBetween(40000, 80000);
-    }
+    const i = phases.indexOf(c.phase);
+    const next = phases[(i + 1) % phases.length];
+    c.phase = next;
+    if (next === 'pump') c.phaseUntil = now + rand(60000, 120000);
+    else if (next === 'dump') c.phaseUntil = now + rand(20000, 40000);
+    else c.phaseUntil = now + rand(40000, 80000);
   }
 }
 
-function backgroundTrade(coin) {
-  if (coin.mode === 'passive') return;
-
-  updateCorePhase(coin);
-
+function background(c) {
+  if (c.mode === 'passive') return;
+  updatePhase(c);
   let usd;
-  let buyBias = 0.5;
-
-  if (coin.mode === 'btc') {
-    usd = randomBetween(250000, 1150000);
-    buyBias = 0.5;
-  } else if (coin.phase === 'pump' || coin.phase === 'accumulate') {
-    usd = randomBetween(5000, 45000);
-    buyBias = 0.75;
-  } else if (coin.phase === 'dump' || coin.phase === 'down') {
-    usd = randomBetween(5000, 40000);
-    buyBias = 0.25;
-  } else if (coin.phase === 'sideways' || coin.phase === 'quiet') {
-    usd = randomBetween(1000, 12000);
-    buyBias = 0.5;
+  let bias = 0.5;
+  if (c.mode === 'btc') {
+    usd = rand(250000, 1150000);
+  } else if (c.phase === 'pump' || c.phase === 'accumulate') {
+    usd = rand(5000, 45000);
+    bias = 0.75;
+  } else if (c.phase === 'dump' || c.phase === 'down') {
+    usd = rand(5000, 40000);
+    bias = 0.25;
+  } else if (c.phase === 'sideways' || c.phase === 'quiet') {
+    usd = rand(1000, 12000);
   } else {
-    usd = randomBetween(2000, 25000);
-    buyBias = 0.45;
+    usd = rand(2000, 25000);
+    bias = 0.45;
   }
-
-  const side = Math.random() < buyBias ? 'buy' : 'sell';
-  walkBook(coin, side, usd);
-
-  if (coin.mode === 'core') {
-    coin.price = clamp(
-      coin.price,
-      coin.open24h * 0.5,
-      coin.open24h * 1.5
-    );
+  const side = Math.random() < bias ? 'buy' : 'sell';
+  walkBook(c, side, usd);
+  if (c.mode === 'core') {
+    c.price = clamp(c.price, c.open24h * 0.5, c.open24h * 1.5);
   }
 }
 
 setInterval(() => {
-  for (const coin of coins) {
-    backgroundTrade(coin);
-  }
-
-  for (const position of [...positions]) {
-    const coin = findCoin(position.coinId);
-    if (!coin) continue;
-
-    const mark = coin.price;
-    const equity = positionEquity(position, mark);
-    const maintenance = positionNotional(position, mark) * MAINTENANCE_RATE;
-
-    const hitLiquidation =
-      (position.side === 'long' && mark <= position.liqPrice) ||
-      (position.side === 'short' && mark >= position.liqPrice) ||
-      equity <= maintenance;
-
-    if (hitLiquidation) {
-      settlePosition(position, 'liquidation');
-      const index = positions.indexOf(position);
-      if (index >= 0) positions.splice(index, 1);
+  for (const c of coins) background(c);
+  for (const p of [...positions]) {
+    const c = findCoin(p.coinId);
+    if (!c) continue;
+    const mark = c.price;
+    const eq = equity(p, mark);
+    const maint = notional(p, mark) * MAINTENANCE_RATE;
+    const hit =
+      (p.side === 'long' && mark <= p.liqPrice) ||
+      (p.side === 'short' && mark >= p.liqPrice) ||
+      eq <= maint;
+    if (hit) {
+      settle(p, 'liquidation');
+      const i = positions.indexOf(p);
+      if (i >= 0) positions.splice(i, 1);
     }
   }
 }, 1000);
 
-// ============================================================
-// 17. 啟動
-// ============================================================
-createInitialCoins();
+createCoins();
 coins.forEach(seedCandles);
 
 app.get('/', (req, res) => {
@@ -1034,6 +589,4 @@ app.get('/', (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log('Paper exchange running on port', PORT);
-});
+app.listen(PORT, () => console.log('running on', PORT));
