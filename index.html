@@ -7,15 +7,9 @@
 <script src="https://unpkg.com/lightweight-charts@5.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <style>
   :root{
-    --bg:#0b0e11;
-    --panel:#12161c;
-    --panel2:#181d25;
-    --line:#232a35;
-    --txt:#eaecef;
-    --muted:#848e9c;
-    --green:#0ecb81;
-    --red:#f6465d;
-    --yellow:#f0b90b;
+    --bg:#0b0e11; --panel:#12161c; --panel2:#181d25;
+    --line:#232a35; --txt:#eaecef; --muted:#848e9c;
+    --green:#0ecb81; --red:#f6465d; --yellow:#f0b90b;
   }
   *{box-sizing:border-box}
   body{
@@ -35,6 +29,8 @@
     color:#111;display:grid;place-items:center;font-weight:900;
   }
   .brand small{display:block;color:var(--muted);font-size:10px;font-weight:500}
+  .auth-area{display:flex;align-items:center;gap:8px}
+  .cash{font-size:12px;color:var(--muted)}
   .wrap{padding:14px}
   .hero{
     border-radius:16px;padding:22px 18px;margin-bottom:14px;
@@ -52,6 +48,7 @@
   }
   .primary{background:var(--yellow);color:#111}
   .ghost{background:var(--panel2);border:1px solid var(--line)}
+  .small-btn{padding:8px 10px;font-size:12px}
   .card{
     background:var(--panel);border:1px solid var(--line);
     border-radius:14px;padding:14px;margin-bottom:12px;
@@ -72,8 +69,7 @@
     background:var(--panel2);display:grid;place-items:center;
     font-size:11px;font-weight:800;color:var(--yellow);
   }
-  .up{color:var(--green)}
-  .down{color:var(--red)}
+  .up{color:var(--green)} .down{color:var(--red)}
   #chart{width:100%;height:300px;border-radius:10px;overflow:hidden}
   .price-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
   .price{font-size:28px;font-weight:800}
@@ -81,12 +77,12 @@
   .stat{background:var(--panel2);border-radius:10px;padding:10px}
   .stat div:first-child{color:var(--muted);font-size:11px;margin-bottom:4px}
   .trade{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-  .buy{background:var(--green)}
-  .sell{background:var(--red)}
-  input{
+  .buy{background:var(--green)} .sell{background:var(--red)}
+  input,select{
     width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);
     background:var(--panel2);color:#fff;margin-top:8px;
   }
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .tabbar{
     position:fixed;bottom:0;left:0;right:0;
     background:#0f1318;border-top:1px solid var(--line);
@@ -94,6 +90,19 @@
   }
   .tab{text-align:center;font-size:11px;color:var(--muted)}
   .tab.active{color:var(--txt)}
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(0,0,0,.65);
+    display:none;align-items:center;justify-content:center;z-index:50;padding:20px;
+  }
+  .modal{
+    width:100%;max-width:380px;background:var(--panel);
+    border:1px solid var(--line);border-radius:16px;padding:18px;
+  }
+  .modal h3{margin:0 0 12px}
+  .modal .row{display:flex;gap:8px;margin-top:14px}
+  .modal .row button{flex:1}
+  .err{color:var(--red);font-size:12px;margin-top:8px;min-height:16px}
+  .pos{border-bottom:1px solid var(--line);padding:10px 0;font-size:13px}
 </style>
 </head>
 <body>
@@ -101,12 +110,14 @@
 <header>
   <div class="brand">
     <div class="mark">R</div>
-    <div>
-      RUGX
-      <small>模擬幣圈</small>
-    </div>
+    <div>RUGX<small>模擬幣圈</small></div>
   </div>
-  <div class="muted" id="cash">未登入</div>
+  <div class="auth-area">
+    <span class="cash" id="cash">未登入</span>
+    <button class="ghost small-btn" id="loginBtn" onclick="openAuth('login')">登入</button>
+    <button class="primary small-btn" id="registerBtn" onclick="openAuth('register')">註冊</button>
+    <button class="ghost small-btn" id="logoutBtn" style="display:none" onclick="logout()">登出</button>
+  </div>
 </header>
 
 <div class="wrap">
@@ -122,7 +133,7 @@
   <div class="card" id="market">
     <div class="section-title">
       <span>Market</span>
-      <span class="muted">熱門</span>
+      <button class="primary small-btn" onclick="createCoinPrompt()">+ 創幣</button>
     </div>
     <div id="coinList"></div>
   </div>
@@ -135,21 +146,39 @@
     <div id="chart"></div>
 
     <div class="grid2">
-      <div class="stat">
-        <div>24h Volume</div>
-        <div id="vol">—</div>
-      </div>
-      <div class="stat">
-        <div>Market Cap</div>
-        <div id="mcap">—</div>
-      </div>
+      <div class="stat"><div>24h Volume</div><div id="vol">—</div></div>
+      <div class="stat"><div>Market Cap</div><div id="mcap">—</div></div>
     </div>
 
-    <input id="usd" placeholder="輸入 USDT 金額" value="100" />
-    <div class="trade">
-      <button class="buy" onclick="trade('buy')">買入</button>
-      <button class="sell" onclick="trade('sell')">賣出</button>
+    <div class="row2">
+      <input id="usd" placeholder="USDT" value="100" />
+      <select id="leverage">
+        <option value="1">1x</option>
+        <option value="5">5x</option>
+        <option value="10">10x</option>
+        <option value="25">25x</option>
+        <option value="50">50x</option>
+        <option value="100">100x</option>
+      </select>
     </div>
+
+    <div class="trade">
+      <button class="buy" onclick="openFut('long')">做多</button>
+      <button class="sell" onclick="openFut('short')">做空</button>
+    </div>
+
+    <div class="trade">
+      <button class="buy" onclick="trade('buy')">現貨買</button>
+      <button class="sell" onclick="trade('sell')">現貨賣</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">
+      <span>Positions</span>
+      <button class="ghost small-btn" onclick="claimOnline()">領在線獎勵</button>
+    </div>
+    <div id="posList" class="muted">登入後顯示倉位</div>
   </div>
 </div>
 
@@ -161,18 +190,101 @@
   <div class="tab">More</div>
 </div>
 
+<div class="modal-mask" id="authMask">
+  <div class="modal">
+    <h3 id="authTitle">登入</h3>
+    <input id="authUser" placeholder="使用者名稱" />
+    <input id="authPass" type="password" placeholder="密碼" />
+    <div class="err" id="authErr"></div>
+    <div class="row">
+      <button class="ghost" onclick="closeAuth()">取消</button>
+      <button class="primary" id="authSubmit" onclick="submitAuth()">送出</button>
+    </div>
+  </div>
+</div>
+
 <script>
 let coins = [];
 let selectedId = null;
 let chart, candleSeries, volumeSeries;
+let authMode = 'login';
+let me = null;
 
 function fmt(n){
   return Number(n).toLocaleString(undefined,{maximumFractionDigits:4});
 }
 
+function openAuth(mode){
+  authMode = mode;
+  document.getElementById('authTitle').textContent = mode === 'login' ? '登入' : '建立模擬帳號';
+  document.getElementById('authSubmit').textContent = mode === 'login' ? '登入' : '註冊';
+  document.getElementById('authErr').textContent = '';
+  document.getElementById('authMask').style.display = 'flex';
+}
+
+function closeAuth(){
+  document.getElementById('authMask').style.display = 'none';
+}
+
+async function submitAuth(){
+  const username = document.getElementById('authUser').value.trim();
+  const password = document.getElementById('authPass').value;
+  const errEl = document.getElementById('authErr');
+
+  if(!username || !password){
+    errEl.textContent = '帳號密碼不能空白';
+    return;
+  }
+
+  const url = authMode === 'login' ? '/api/login' : '/api/register';
+  const r = await fetch(url,{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username,password})
+  });
+
+  const data = await r.json();
+  if(!r.ok){
+    errEl.textContent = data.error || '失敗';
+    return;
+  }
+
+  closeAuth();
+  await loadMe();
+}
+
+async function logout(){
+  await fetch('/api/logout',{method:'POST'});
+  me = null;
+  document.getElementById('cash').textContent = '未登入';
+  document.getElementById('loginBtn').style.display = '';
+  document.getElementById('registerBtn').style.display = '';
+  document.getElementById('logoutBtn').style.display = 'none';
+}
+
+async function loadMe(){
+  const r = await fetch('/api/me');
+
+  if(!r.ok){
+    me = null;
+    document.getElementById('cash').textContent = '未登入';
+    document.getElementById('loginBtn').style.display = '';
+    document.getElementById('registerBtn').style.display = '';
+    document.getElementById('logoutBtn').style.display = 'none';
+    return;
+  }
+
+  me = await r.json();
+  document.getElementById('cash').textContent = fmt(me.cash) + ' USDT';
+  document.getElementById('loginBtn').style.display = 'none';
+  document.getElementById('registerBtn').style.display = 'none';
+  document.getElementById('logoutBtn').style.display = '';
+}
+
 async function loadCoins(){
   const r = await fetch('/api/coins');
   coins = await r.json();
+
   const box = document.getElementById('coinList');
   box.innerHTML = '';
 
@@ -180,6 +292,7 @@ async function loadCoins(){
     const d = document.createElement('div');
     d.className = 'coin-row';
     const up = c.change24h >= 0;
+
     d.innerHTML = `
       <div class="coin-left">
         <div class="avatar">${c.symbol.slice(0,2)}</div>
@@ -192,6 +305,7 @@ async function loadCoins(){
         <div>${fmt(c.price)}</div>
         <div class="${up ? 'up' : 'down'}">${up ? '+' : ''}${fmt(c.change24h)}%</div>
       </div>`;
+
     d.onclick = () => selectCoin(c.id);
     box.appendChild(d);
   }
@@ -201,11 +315,9 @@ async function loadCoins(){
 
 function initChart(){
   const el = document.getElementById('chart');
+
   chart = LightweightCharts.createChart(el,{
-    layout:{
-      background:{color:'#0b0e11'},
-      textColor:'#848e9c'
-    },
+    layout:{ background:{color:'#0b0e11'}, textColor:'#848e9c' },
     grid:{
       vertLines:{color:'rgba(35,42,53,.35)'},
       horzLines:{color:'rgba(35,42,53,.35)'}
@@ -230,6 +342,7 @@ function initChart(){
     priceFormat:{type:'volume'},
     priceScaleId:''
   });
+
   volumeSeries.priceScale().applyOptions({
     scaleMargins:{top:.72,bottom:0}
   });
@@ -237,13 +350,18 @@ function initChart(){
 
 async function selectCoin(id){
   selectedId = id;
+
   const r = await fetch('/api/coins/' + id);
   const c = await r.json();
 
   if(!chart) initChart();
 
   candleSeries.setData(c.klines.map(k => ({
-    time:k.time, open:k.open, high:k.high, low:k.low, close:k.close
+    time:k.time,
+    open:k.open,
+    high:k.high,
+    low:k.low,
+    close:k.close
   })));
 
   volumeSeries.setData(c.klines.map(k => ({
@@ -269,11 +387,13 @@ function updateHeader(c){
 
 async function poll(){
   if(!selectedId) return;
+
   const r = await fetch('/api/coins/' + selectedId);
   const c = await r.json();
   updateHeader(c);
 
   const last = c.klines[c.klines.length - 1];
+
   if(last){
     candleSeries.update({
       time:last.time,
@@ -282,6 +402,7 @@ async function poll(){
       low:last.low,
       close:last.close
     });
+
     volumeSeries.update({
       time:last.time,
       value:last.volume,
@@ -291,23 +412,129 @@ async function poll(){
 }
 
 async function trade(side){
+  if(!me){
+    openAuth('login');
+    return;
+  }
+
   const usd = Number(document.getElementById('usd').value);
+
   const r = await fetch('/api/trade',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({coinId:selectedId,side,usd})
   });
+
   const data = await r.json();
   if(!r.ok) alert(data.error);
-  else poll();
+  else {
+    poll();
+    loadMe();
+    loadPositions();
+  }
 }
 
-async function loadMe(){
-  const r = await fetch('/api/me');
-  if(r.ok){
-    const u = await r.json();
-    document.getElementById('cash').textContent = fmt(u.cash) + ' USDT';
+async function openFut(side){
+  if(!me){
+    openAuth('login');
+    return;
   }
+
+  const margin = Number(document.getElementById('usd').value);
+  const leverage = Number(document.getElementById('leverage').value);
+
+  const r = await fetch('/api/futures/open',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({coinId:selectedId,side,margin,leverage})
+  });
+
+  const data = await r.json();
+  if(!r.ok) alert(data.error);
+  else {
+    poll();
+    loadMe();
+    loadPositions();
+  }
+}
+
+async function closePos(id){
+  const r = await fetch('/api/futures/close',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({posId:id})
+  });
+
+  const data = await r.json();
+  if(!r.ok) alert(data.error);
+  else loadPositions();
+}
+
+async function loadPositions(){
+  if(!me) return;
+
+  const r = await fetch('/api/positions');
+  const list = await r.json();
+  const box = document.getElementById('posList');
+
+  if(!list.length){
+    box.textContent = '目前沒有倉位';
+    return;
+  }
+
+  box.innerHTML = list.map(p => `
+    <div class="pos">
+      <div>${p.side === 'long' ? '做多' : '做空'} ${p.coinId} ${p.leverage}x</div>
+      <div class="muted">
+        入場 ${fmt(p.entryPrice)}｜現價 ${fmt(p.price)}｜PNL
+        <span class="${p.pnl >= 0 ? 'up' : 'down'}">${fmt(p.pnl)}</span>
+      </div>
+      <button class="ghost small-btn" onclick="closePos(${p.id})">平倉</button>
+    </div>
+  `).join('');
+}
+
+async function claimOnline(){
+  if(!me){
+    openAuth('login');
+    return;
+  }
+
+  const r = await fetch('/api/claim-online',{method:'POST'});
+  const data = await r.json();
+
+  if(!r.ok) alert(data.error || '還沒滿 30 分鐘');
+  else loadMe();
+}
+
+async function createCoinPrompt(){
+  if(!me){
+    openAuth('login');
+    return;
+  }
+
+  const name = prompt('幣名稱');
+  if(!name) return;
+
+  const symbol = prompt('代號，例如 ABC');
+  if(!symbol) return;
+
+  const price = Number(prompt('初始價格', '1'));
+  const supply = Number(prompt('供應量', '1000000000'));
+
+  const r = await fetch('/api/create-coin',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name, symbol, price, supply})
+  });
+
+  const data = await r.json();
+  if(!r.ok){
+    alert(data.error);
+    return;
+  }
+
+  loadCoins();
 }
 
 loadCoins();
@@ -315,6 +542,7 @@ loadMe();
 setInterval(poll, 1500);
 setInterval(loadCoins, 4000);
 setInterval(loadMe, 5000);
+setInterval(loadPositions, 3000);
 </script>
 </body>
 </html>
